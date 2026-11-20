@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpenText, Building2, CalendarDays, ChevronRight, FileText, Grid2X2, GraduationCap, Hash, List, Plus, Quote, Sparkles } from 'lucide-react';
+import { BookOpenText, Building2, CalendarDays, ChevronLeft, ChevronRight, FileText, Grid2X2, GraduationCap, Hash, List, Plus, Quote, Sparkles } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner, PaperFilters, PaperList } from '@/components';
 import { papersApi, questionsApi } from '@/lib/api';
 import { Paper } from '@/types';
@@ -21,6 +21,8 @@ export function PapersPage() {
   const [year, setYear] = useState(() => searchParams.get('year') || '');
   const [sortOrder, setSortOrder] = useState('relevant');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const paperPageSize = 12;
 
   const fetchPapers = async () => {
     try {
@@ -63,6 +65,13 @@ export function PapersPage() {
       return second.year - first.year;
     });
   }, [papers, searchQuery, semester, sortOrder, subject, university, year]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, semester, sortOrder, subject, university, year]);
+
+  const paperPages = Math.max(1, Math.ceil(filteredPapers.length / paperPageSize));
+  const visiblePapers = filteredPapers.slice((page - 1) * paperPageSize, page * paperPageSize);
 
   const popularSubjects = useMemo(() => {
     const counts = new Map<string, number>();
@@ -111,11 +120,11 @@ export function PapersPage() {
           <PaperFilters semester={semester} subject={subject} university={university} year={year} sort={sortOrder} subjects={semester === 1 ? [...SEMESTER1_SUBJECTS] : subjects} universities={universities} years={years} onSemesterChange={(value) => { setSemester(value); setSubject(''); }} onSubjectChange={setSubject} onUniversityChange={setUniversity} onYearChange={setYear} onSortChange={setSortOrder} onSearch={setSearchQuery} onClear={clearFilters} />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-secondary">Found <span className="font-bold text-main">{filteredPapers.length}</span> papers</p>
+            <p className="text-xs text-secondary">Showing <span className="font-bold text-main">{visiblePapers.length}</span> of <span className="font-bold text-main">{filteredPapers.length}</span> papers</p>
             <div className="flex items-center gap-2 text-[10px] text-secondary"><span className="hidden sm:inline">View:</span><button type="button" className="rounded border border-primary-200 bg-light-blue p-1.5 text-primary-700" aria-label="Grid view"><Grid2X2 className="h-3.5 w-3.5" /></button><button type="button" className="rounded p-1.5 hover:bg-slate-100" aria-label="List view"><List className="h-3.5 w-3.5" /></button></div>
           </div>
 
-          {loading ? <LoadingSpinner /> : error ? <ErrorMessage message={error} onRetry={fetchPapers} /> : <PaperList papers={filteredPapers} />}
+          {loading ? <LoadingSpinner /> : error ? <ErrorMessage message={error} onRetry={fetchPapers} /> : <><PaperList papers={visiblePapers} />{paperPages > 1 && <Pagination page={page} pages={paperPages} onPageChange={setPage} />}</>}
         </div>
 
         <aside className="space-y-4">
@@ -130,4 +139,8 @@ export function PapersPage() {
 
 function StatRow({ icon, value, label }: { icon: React.ReactNode; value: number; label: string }) {
   return <div className="flex items-center gap-3"><span className="flex h-6 w-6 items-center justify-center">{icon}</span><span className="text-sm font-bold text-slate-700">{value}</span><span className="ml-auto text-[10px] text-slate-400">{label}</span></div>;
+}
+
+function Pagination({ page, pages, onPageChange }: { page: number; pages: number; onPageChange: (page: number) => void }) {
+  return <div className="flex items-center justify-center gap-3 pt-2"><button type="button" disabled={page === 1} onClick={() => onPageChange(page - 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" />Previous</button><span className="text-xs text-slate-500">Page {page} of {pages}</span><button type="button" disabled={page === pages} onClick={() => onPageChange(page + 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">Next<ChevronRight className="h-3.5 w-3.5" /></button></div>;
 }

@@ -19,7 +19,7 @@ export function QuestionsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const limit = 50;
+  const limit = 25;
 
   useEffect(() => {
     questionsApi.getFilters().then((response) => setSubjects(response.data.subjects || [])).catch(() => undefined);
