@@ -4,16 +4,20 @@ import { IUser, User } from '../models/User';
 import { authenticate, createAccessToken } from '../middleware/auth';
 import { sendPasswordResetEmail } from '../services/emailService';
 import { verifyTurnstile } from '../middleware/turnstile';
+import { isAnswerLanguage } from '../config/languages';
 
 const router = Router();
 
-function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'verified'>) {
+function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'verified' | 'university' | 'llbSemester' | 'examLanguage'>) {
   return {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
     role: user.role,
     verified: user.verified,
+    university: user.university,
+    llbSemester: user.llbSemester,
+    examLanguage: user.examLanguage || 'en',
   };
 }
 
@@ -35,6 +39,9 @@ router.post('/register', async (req: Request, res: Response): Promise<any> => {
     const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = req.body.password;
+    const university = typeof req.body.university === 'string' ? req.body.university.trim() : '';
+    const llbSemester = Number(req.body.llbSemester);
+    const examLanguage = req.body.examLanguage || 'en';
 
     if (name.length < 2 || name.length > 120) {
       return res.status(400).json({ error: 'Name must be between 2 and 120 characters' });
@@ -45,12 +52,15 @@ router.post('/register', async (req: Request, res: Response): Promise<any> => {
     if (!validPassword(password)) {
       return res.status(400).json({ error: 'Password must be between 8 and 128 characters' });
     }
+    if (university.length < 2 || university.length > 160) return res.status(400).json({ error: 'University name must be between 2 and 160 characters' });
+    if (!Number.isInteger(llbSemester) || llbSemester < 1 || llbSemester > 6) return res.status(400).json({ error: 'LLB semester must be between 1 and 6' });
+    if (!isAnswerLanguage(examLanguage)) return res.status(400).json({ error: 'Please select a valid exam language' });
 
     const existing = await User.findOne({ email }).select('_id').lean();
     if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
 
     // Public registration can only create students. Privileged roles require a controlled admin flow.
-    const user = await User.create({ name, email, passwordHash: password, role: 'student' });
+    const user = await User.create({ name, email, passwordHash: password, role: 'student', university, llbSemester, examLanguage });
     const responseUser = publicUser(user);
     return res.status(201).json({ user: responseUser, token: createAccessToken(responseUser) });
   } catch (error) {
@@ -145,6 +155,19 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<any>
 
 router.get('/me', authenticate, async (req: Request, res: Response): Promise<any> => {
   return res.json({ user: req.user });
+});
+
+router.patch('/preferences', authenticate, async (req: Request, res: Response): Promise<any> => {
+  const university = req.body.university === undefined ? undefined : String(req.body.university).trim();
+  const llbSemester = req.body.llbSemester === undefined ? undefined : Number(req.body.llbSemester);
+  const examLanguage = req.body.examLanguage;
+  if (university !== undefined && (university.length < 2 || university.length > 160)) return res.status(400).json({ error: 'University name must be between 2 and 160 characters' });
+  if (llbSemester !== undefined && (!Number.isInteger(llbSemester) || llbSemester < 1 || llbSemester > 6)) return res.status(400).json({ error: 'LLB semester must be between 1 and 6' });
+  if (examLanguage !== undefined && !isAnswerLanguage(examLanguage)) return res.status(400).json({ error: 'Please select a valid exam language' });
+  const updates = { ...(university === undefined ? {} : { university }), ...(llbSemester === undefined ? {} : { llbSemester }), ...(examLanguage === undefined ? {} : { examLanguage }) };
+  const user = await User.findByIdAndUpdate(req.user!.id, { $set: updates }, { new: true });
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  return res.json({ user: publicUser(user) });
 });
 
 router.post('/logout', authenticate, (_req: Request, res: Response) => {

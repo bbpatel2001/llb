@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { BookOpen } from 'lucide-react';
 import { useLocale } from '@/context/LocaleContext';
+import { BrandMark } from './BrandMark';
 
 export function Footer() {
   const { t } = useLocale();
@@ -10,11 +10,9 @@ export function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid md:grid-cols-4 gap-8 mb-8">
           <div>
-            <div className="flex items-center gap-2 mb-4">
-              <BookOpen className="w-6 h-6 text-primary-500" />
-              <span className="font-bold text-white">LLB Platform</span>
-            </div>
+            <div className="mb-4"><BrandMark light /></div>
             <p className="text-sm text-gray-400">{t('masterLawStudies')}</p>
+            <p className="mt-4 max-w-xs text-xs leading-5 text-gray-500">Managed by Xeevi Computer Systems (OPC) P. L.</p>
           </div>
           <div>
             <h4 className="font-semibold text-white mb-4">{t('quickLinks')}</h4>
@@ -28,8 +26,8 @@ export function Footer() {
           <div>
             <h4 className="font-semibold text-white mb-4">{t('resources')}</h4>
             <ul className="space-y-2 text-sm">
-              <li><a href="#" className="hover:text-primary-400 transition">{t('about')}</a></li>
-              <li><a href="#" className="hover:text-primary-400 transition">{t('contact')}</a></li>
+              <li><Link to="/about" className="hover:text-primary-400 transition">{t('about')}</Link></li>
+              <li><Link to="/contact" className="hover:text-primary-400 transition">{t('contact')}</Link></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('privacy')}</a></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('terms')}</a></li>
             </ul>
@@ -45,7 +43,7 @@ export function Footer() {
         </div>
         <div className="border-t border-gray-800 pt-8">
           <p className="text-center text-sm text-gray-400">
-            © 2026 LLB Platform. {t('allRightsReserved')}
+            © 2026 LLB Platform · Xeevi Computer Systems (OPC) P. L. · {t('allRightsReserved')}
           </p>
         </div>
       </div>

@@ -79,7 +79,7 @@ export interface Answer {
   writingGuide?: AnswerWritingGuide;
   difficulty?: 'easy' | 'medium' | 'hard';
   metadata?: Record<string, unknown>;
-  language?: 'en' | 'gu';
+  language?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   formattedContent?: Array<{ type: 'heading' | 'paragraph' | 'bold' | 'line' | 'table'; text?: string; rows?: string[][] }>;
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
@@ -137,6 +137,9 @@ export interface User {
   name: string;
   role: 'student' | 'instructor' | 'admin';
   verified: boolean;
+  university?: string;
+  llbSemester?: number;
+  examLanguage?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   createdAt?: string;
 }
 

@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import mongoose, { Document, Schema } from 'mongoose';
+import { AnswerLanguage } from '../config/languages';
 
 export type UserRole = 'student' | 'instructor' | 'admin';
 
@@ -10,6 +11,9 @@ export interface IUser extends Document {
   role: UserRole;
   active: boolean;
   verified: boolean;
+  university: string;
+  llbSemester: number;
+  examLanguage: AnswerLanguage;
   lastLoginAt?: Date;
   loginFailureCount: number;
   lockedUntil?: Date;
@@ -57,6 +61,9 @@ const UserSchema = new Schema<IUser>(
       type: Boolean,
       default: false,
     },
+    university: { type: String, trim: true, maxlength: 160, default: '' },
+    llbSemester: { type: Number, min: 1, max: 6, default: 1 },
+    examLanguage: { type: String, enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'], default: 'en' },
     lastLoginAt: Date,
     loginFailureCount: {
       type: Number,

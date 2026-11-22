@@ -50,6 +50,10 @@ export interface IAnswer extends Document {
   type: 'short' | 'long' | 'standard' | 'mcq' | 'case_study';
   targetMarks?: 5 | 15 | 20 | 25;
   language?: AnswerLanguage;
+  sourceAnswerId?: mongoose.Types.ObjectId;
+  sourceLanguage?: AnswerLanguage;
+  sourceVersion?: number;
+  translationStatus?: 'source' | 'ai_draft' | 'review_required' | 'approved' | 'published' | 'rejected' | 'outdated';
   text: string;
   formattedContent?: IFormattedAnswerBlock[];
   wordCount: number;
@@ -140,10 +144,14 @@ const AnswerSchema = new Schema<IAnswer>(
     targetMarks: { type: Number, enum: [5, 15, 20, 25], index: true },
     language: {
       type: String,
-      enum: ['en', 'gu'],
+      enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'],
       default: 'en',
       index: true,
     },
+    sourceAnswerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Answer', index: true },
+    sourceLanguage: { type: String, enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'] },
+    sourceVersion: { type: Number, default: 1 },
+    translationStatus: { type: String, enum: ['source', 'ai_draft', 'review_required', 'approved', 'published', 'rejected', 'outdated'], default: 'source', index: true },
     text: {
       type: String,
     },

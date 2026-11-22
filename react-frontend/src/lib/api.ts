@@ -53,8 +53,9 @@ const api = ApiClient.getInstance();
  * Authentication API
  */
 export const authApi = {
-  register: (name: string, email: string, password: string, turnstileToken: string) =>
-    api.post('/api/auth/register', { name, email, password, turnstileToken }),
+  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
+    api.post('/api/auth/register', payload),
+  updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
   login: (email: string, password: string, turnstileToken: string) =>
     api.post('/api/auth/login', { email, password, turnstileToken }),
   me: () => api.get('/api/auth/me'),
@@ -228,6 +229,8 @@ export const adminApi = {
   getFlashcardDeck: (deckId: string, limit = 200) =>
     api.get(`/api/admin/flashcards/deck/${deckId}`, { params: { limit } }),
   createFormattedAnswer: (payload: Record<string, unknown>) => api.post('/api/admin/formatted-answers', payload),
+  getQuestionTranslations: (questionId: string) => api.get(`/api/admin/questions/${questionId}/translations`),
+  translateQuestion: (questionId: string, languages: string[]) => api.post(`/api/admin/questions/${questionId}/translations`, { languages }, { timeout: 120000 }),
 };
 
 /**

@@ -26,7 +26,8 @@
     "generate:flashcard-options": "tsx src/scripts/generateFlashcardOptions.ts",
     "backfill:flashcard-options": "tsx src/scripts/backfillDraftFlashcardOptions.ts",
     "import:sem1-source-answers": "tsx src/scripts/importSem1SourceAnswers.ts",
-    "backfill:answers": "tsx src/scripts/backfillAnswersCoverage.ts"
+    "backfill:answers": "tsx src/scripts/backfillAnswersCoverage.ts",
+    "translate:answer": "tsx src/scripts/translateAnswer.ts"
   },
   "keywords": [
     "llb",

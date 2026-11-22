@@ -184,7 +184,8 @@ router.get('/:questionId([0-9a-fA-F]{24})', async (req: Request, res: Response):
       ? { $or: [{ language: 'en' }, { language: { $exists: false } }] }
       : { language };
     const question = await Question.findById(questionId);
-    let answers = await Answer.find({ questionId, ...languageQuery }).sort({ type: 1 });
+    const visibilityQuery = { $or: [{ translationStatus: { $in: ['source', 'approved', 'published'] } }, { translationStatus: { $exists: false } }] };
+    let answers = await Answer.find({ questionId, ...languageQuery, $and: [visibilityQuery] }).sort({ type: 1 });
     let languageFallback = false;
     if (language === 'gu' && answers.length === 0) {
       answers = await Answer.find({
@@ -398,12 +399,16 @@ router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor
     const { answerId } = req.params;
     const { verified, qualityScore, reviewStatus, reviewNotes } = req.body;
 
+    const existing = await Answer.findById(answerId);
+    if (!existing) return res.status(404).json({ error: 'Answer not found' });
+    const nextReviewStatus = reviewStatus || (verified === false ? 'review_required' : 'approved');
     const answer = await Answer.findByIdAndUpdate(
       answerId,
       {
         verified: verified !== undefined ? verified : true,
         qualityScore: qualityScore || undefined,
-        reviewStatus: reviewStatus || (verified === false ? 'review_required' : 'approved'),
+        reviewStatus: nextReviewStatus,
+        ...(existing.translationStatus ? { translationStatus: nextReviewStatus === 'approved' ? 'approved' : nextReviewStatus === 'review_required' ? 'review_required' : 'rejected' } : {}),
         reviewNotes: typeof reviewNotes === 'string' ? reviewNotes : undefined,
         reviewedAt: new Date(),
         reviewedBy: req.user!.id,

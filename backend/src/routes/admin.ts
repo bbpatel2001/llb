@@ -15,12 +15,43 @@ import { CaseLaw } from '../models/CaseLaw';
 import { User } from '../models/User';
 import { ContentGenerationService } from '../services/contentGenerationService';
 import { auditPrivilegedMutation } from '../middleware/security';
+import { isAnswerLanguage } from '../config/languages';
+import { translateAndSaveAnswer } from '../services/answerTranslationService';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'), auditPrivilegedMutation);
 
 const QUESTION_TYPES = new Set(['SHORT', 'LONG', 'MCQ', 'CASE_STUDY', 'DESCRIPTIVE']);
 const DIFFICULTIES = new Set(['EASY', 'MEDIUM', 'HARD']);
+
+router.post('/questions/:questionId/translations', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const { questionId } = req.params;
+    const requested = Array.isArray(req.body.languages) ? req.body.languages : [];
+    const languages = [...new Set(requested)].filter(isAnswerLanguage).filter((language) => language !== 'en' && language !== 'gu');
+    if (!mongoose.isValidObjectId(questionId)) return res.status(400).json({ error: 'Invalid question id' });
+    if (!languages.length) return res.status(400).json({ error: 'Select at least one target language' });
+    const question = await Question.findById(questionId).select('marks');
+    if (!question) return res.status(404).json({ error: 'Question not found' });
+    const targetMarks = Number(question.marks) >= 20 ? 25 : Number(question.marks) || 15;
+    const source = await Answer.findOne({ questionId, type: 'long', language: 'en', targetMarks }).sort({ verified: -1, wordCount: -1 });
+    if (!source) return res.status(404).json({ error: `No English ${targetMarks}-mark long answer found for this question` });
+    const results = [];
+    for (const language of languages) {
+      const result = await translateAndSaveAnswer(source, language);
+      results.push({ language, answerId: String(result.answer._id), ...result.check });
+    }
+    return res.status(201).json({ success: true, sourceAnswerId: String(source._id), results });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+router.get('/questions/:questionId/translations', async (req: Request, res: Response): Promise<any> => {
+  if (!mongoose.isValidObjectId(req.params.questionId)) return res.status(400).json({ error: 'Invalid question id' });
+  const answers = await Answer.find({ questionId: req.params.questionId, translationStatus: { $exists: true } }).sort({ language: 1 });
+  return res.json({ success: true, answers });
+});
 
 function textFrom(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
@@ -862,9 +893,9 @@ router.post('/imports/:batchId/promote', async (req: Request, res: Response) => 
 
 router.post('/formatted-answers', async (req: Request, res: Response) => {
   try {
-    const { questionNumber, questionText, questionTextGu, marks, year, university, subject, semester = 1, blocks } = req.body;
-    if (!questionTextGu || !Array.isArray(blocks) || blocks.length === 0 || !year || !university || !subject) {
-      return res.status(400).json({ error: 'questionTextGu, blocks, year, university, and subject are required' });
+    const { questionNumber, questionText, questionTextGu, marks, year, university, subject, semester = 1, language = 'gu', blocks } = req.body;
+    if (!questionTextGu || !Array.isArray(blocks) || blocks.length === 0 || !year || !university || !subject || !isAnswerLanguage(language)) {
+      return res.status(400).json({ error: 'questionTextGu, blocks, year, university, subject, and a supported language are required' });
     }
     const normalizedSubject = String(subject).toUpperCase();
     const normalizedUniversity = String(university).toUpperCase();
@@ -896,12 +927,12 @@ router.post('/formatted-answers', async (req: Request, res: Response) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     const answer = await Answer.findOneAndUpdate(
-      { questionId: question._id, type: 'long', language: 'gu' },
+      { questionId: question._id, type: 'long', language },
       {
         $set: {
           paperId: paper._id, text: plainText, formattedContent: normalizedBlocks, wordCount: plainText.split(/\s+/).filter(Boolean).length,
           generatedBy: 'manual', qualityScore: 10, verified: true, difficulty: 'medium', keyPoints: [], studyTips: [],
-          sources: [{ type: 'article', title: 'Manual Gujarati answer entry', year: Number(year) }],
+          sources: [{ type: 'article', title: `Manual ${language} answer entry`, year: Number(year) }],
         },
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }

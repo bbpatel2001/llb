@@ -9,7 +9,6 @@ import {
   Globe2,
   GraduationCap,
   History,
-  Home,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -44,7 +43,6 @@ const navigationGroups: SidebarGroup[] = [
   {
     label: 'Overview',
     links: [
-      { label: 'Home', to: '/', icon: Home },
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
     ],
   },
@@ -88,7 +86,7 @@ const navigationGroups: SidebarGroup[] = [
 const adminLinks: SidebarLink[] = [
   { label: 'Admin Dashboard', to: '/admin', icon: ShieldCheck },
   { label: 'Content Review', to: '/admin/review', icon: FileText },
-  { label: 'Create Gujarati Answer', to: '/admin/answers/new', icon: FileText },
+  { label: 'Create Multilingual Answer', to: '/admin/answers/new', icon: FileText },
   { label: 'Syllabus Admin', to: '/admin/syllabi', icon: GraduationCap },
   { label: 'Bulk Mapping', to: '/admin/mappings', icon: Scale },
   { label: 'Flashcard Diagnostics', to: '/admin/flashcards', icon: BookMarked },
@@ -114,7 +112,7 @@ function LinkItem({ link, onClose }: { link: SidebarLink; onClose: () => void })
 }
 
 export function Sidebar({ open, onClose }: SidebarProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, updatePreferences } = useAuth();
   const { locale, setLocale } = useLocale();
 
   const handleLogout = () => {
@@ -147,16 +145,15 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </nav>
 
         <div className="space-y-1 border-t border-slate-100 pt-3">
-          <LinkItem link={{ label: 'Contact / Feedback', to: '/contact', icon: MessageSquare }} onClose={onClose} />
-          <LinkItem link={{ label: 'Settings', to: '/my-study', icon: Settings }} onClose={onClose} />
           <label className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-slate-600" htmlFor="sidebar-locale">
             <Globe2 className="h-4 w-4" aria-hidden="true" />
             <span className="flex-1">Language</span>
-            <select id="sidebar-locale" value={locale} onChange={(event) => setLocale(event.target.value as typeof locale)} className="max-w-20 border-0 bg-transparent text-right text-xs outline-none">
-              <option value="en">English</option>
-              <option value="gu">ગુજરાતી</option>
+            <select id="sidebar-locale" value={locale} onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="max-w-20 border-0 bg-transparent text-right text-xs outline-none">
+              <option value="en">English</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="or">ଓଡ଼ିଆ</option><option value="kn">ಕನ್ನಡ</option>
             </select>
           </label>
+          <LinkItem link={{ label: 'Contact / Feedback', to: '/contact', icon: MessageSquare }} onClose={onClose} />
+          <LinkItem link={{ label: 'Settings', to: '/my-study', icon: Settings }} onClose={onClose} />
           {user ? (
             <button type="button" onClick={handleLogout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
               <LogOut className="h-4 w-4" aria-hidden="true" />

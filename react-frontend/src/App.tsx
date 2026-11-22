@@ -18,6 +18,7 @@ import {
   AuthPage,
   PasswordResetPage,
   ContactPage,
+  AboutPage,
   QuizPage,
   StudyStatePage,
   AdminReviewPage,
@@ -126,6 +127,7 @@ function App() {
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/reset-password" element={<PasswordResetPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>

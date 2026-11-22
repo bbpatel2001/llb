@@ -13,6 +13,7 @@ export { NotFound } from './NotFound';
 export { AuthPage } from './AuthPage';
 export { PasswordResetPage } from './PasswordResetPage';
 export { ContactPage } from './ContactPage';
+export { AboutPage } from './AboutPage';
 export { QuizPage } from './QuizPage';
 export { QuizHistoryPage } from './QuizHistoryPage';
 

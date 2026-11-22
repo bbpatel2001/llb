@@ -6,6 +6,7 @@ import { ErrorMessage, LoadingSpinner } from '@/components';
 import { StudyActions } from '@/components/StudyActions';
 import { AdminTopicMapping } from '@/components/AdminTopicMapping';
 import { AnswerReviewPanel } from '@/components/Answers/AnswerReviewPanel';
+import { AdminTranslationPanel } from '@/components/Answers/AdminTranslationPanel';
 import { formatMarks, getErrorMessage } from '@/lib/utils';
 import { useLocale } from '@/context/LocaleContext';
 import { CheckCircle2, Wand2, BookOpen, Lightbulb } from 'lucide-react';
@@ -370,6 +371,7 @@ export function QuestionDetailPage() {
       {/* Study actions */}
       <StudyActions targetType="question" targetId={question._id} />
       <AdminTopicMapping question={question} onSaved={(topicRefs) => setQuestion((current) => current ? { ...current, topicRefs } : current)} />
+      <AdminTranslationPanel questionId={question._id} />
 
       {/* Tab Navigation */}
       <div className="bg-white rounded-t-lg shadow border-b flex">
