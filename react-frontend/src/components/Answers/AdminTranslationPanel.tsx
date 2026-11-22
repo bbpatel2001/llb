@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { adminApi, answersApi } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
@@ -16,8 +16,8 @@ export function AdminTranslationPanel({ questionId }: { questionId: string }) {
   const [message, setMessage] = useState('');
   const isAdmin = user?.role === 'admin';
 
-  const load = () => { void adminApi.getQuestionTranslations(questionId).then((response) => setTranslations(response.data.answers || [])).catch(() => undefined); };
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin, questionId]);
+  const load = useCallback(() => { void adminApi.getQuestionTranslations(questionId).then((response) => setTranslations(response.data.answers || [])).catch(() => undefined); }, [questionId]);
+  useEffect(() => { if (isAdmin) load(); }, [isAdmin, load]);
   if (!isAdmin) return null;
 
   const toggle = (code: string) => setSelected((current) => current.includes(code) ? current.filter((item) => item !== code) : [...current, code]);
@@ -25,7 +25,7 @@ export function AdminTranslationPanel({ questionId }: { questionId: string }) {
     if (!selected.length) return;
     setBusy(true); setMessage('');
     try { const response = await adminApi.translateQuestion(questionId, selected); setMessage(`Created ${response.data.results?.length || 0} translation draft(s). They are hidden from students until approved.`); load(); }
-    catch (error: any) { setMessage(error?.response?.data?.error || 'Translation failed.'); }
+    catch (error: unknown) { const response = (error as { response?: { data?: { error?: string } } }).response; setMessage(response?.data?.error || 'Translation failed.'); }
     finally { setBusy(false); }
   };
   const approve = async (translation: Translation) => {

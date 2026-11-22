@@ -25,7 +25,7 @@ const additions = {
 
 function expand(text: string, language: 'en' | 'gu', marks: 5 | 15 | 25): string {
   const target = marks === 5 ? 360 : marks === 15 ? 920 : 1650;
-  let result = text; let i = 0;
+  const result = text; let i = 0;
   let extra = '';
   while ((result + extra).split(/\s+/).filter(Boolean).length < target && i < additions[language].length) { extra += `\n\n${additions[language][i]}`; i++; }
   if (!extra) return result;

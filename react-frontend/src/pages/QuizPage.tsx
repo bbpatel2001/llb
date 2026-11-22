@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { quizzesApi } from '@/lib/api';
 import { Quiz, QuizQuestion, Question } from '@/types';
@@ -62,7 +62,7 @@ export function QuizPage() {
     }
   };
 
-  const submitQuiz = async () => {
+  const submitQuiz = useCallback(async () => {
     if (!attemptId || !quiz) return;
     setWorking(true);
     setError(null);
@@ -74,7 +74,7 @@ export function QuizPage() {
     } finally {
       setWorking(false);
     }
-  };
+  }, [attemptId, quiz]);
 
   useEffect(() => {
     if (!attemptId || !startTime || !quiz || result) return;
@@ -87,7 +87,7 @@ export function QuizPage() {
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [attemptId, quiz, result, startTime]);
+  }, [attemptId, quiz, result, startTime, submitQuiz]);
 
   const saveAnswer = async (questionId: string, selectedAnswer: string) => {
     setAnswers((current) => ({ ...current, [questionId]: selectedAnswer }));

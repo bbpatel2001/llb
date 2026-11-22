@@ -21,7 +21,7 @@ function FormattedAnswer({ text }: { text: string }) {
     const withoutMarkdown = line.replace(/^#{1,4}\s+/, '').replace(/\*\*(.*?)\*\*/g, '$1').trim();
     if (!withoutMarkdown || withoutMarkdown.length > 120 || /[.!?]$/.test(withoutMarkdown)) return false;
     if (/^#{1,4}\s+/.test(line)) return true;
-    if (/^[A-Z][A-Z\s:&()'’\-]{4,}$/.test(withoutMarkdown)) return true;
+    if (/^[A-Z][A-Z\s:&()'’-]{4,}$/.test(withoutMarkdown)) return true;
     const titleCase = (candidate: string) => candidate.split(/\s+/).every((word) => {
       const plain = word.replace(/^[^A-Za-z]+|[^A-Za-z'’]+$/g, '');
       return !plain || /^[A-Z][A-Za-z'’]*$/.test(plain) || /^(and|or|of|the|to|in|on|for|with|from|as|by|vs)$/i.test(plain);

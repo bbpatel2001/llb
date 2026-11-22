@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpenText, Building2, CalendarDays, ChevronLeft, ChevronRight, FileText, Grid2X2, GraduationCap, Hash, List, Plus, Quote, Sparkles } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner, PaperFilters, PaperList } from '@/components';
@@ -26,7 +26,7 @@ export function PapersPage() {
   const [page, setPage] = useState(1);
   const paperPageSize = 12;
 
-  const fetchPapers = async () => {
+  const fetchPapers = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -41,12 +41,12 @@ export function PapersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.llbSemester, user?.university]);
 
   useEffect(() => {
     void fetchPapers();
     void questionsApi.getFilters().then((response) => setSubjects(response.data.subjects || [])).catch(() => undefined);
-  }, [user?.llbSemester, user?.university]);
+  }, [fetchPapers]);
 
   const filteredPapers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

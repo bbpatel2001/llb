@@ -12,7 +12,7 @@ function FormattedAnswer({ text }: { text: string }) {
         const isHeading = lines.length === 1 && (
           /^#{1,4}\s/.test(first) ||
           /^\d+(?:\.\d+)*[.)]?\s+[^.!?]{2,100}$/.test(first) ||
-          (/^[A-Z][A-Z\s:&()'’\-]{4,}$/.test(first) && first.length < 120)
+          (/^[A-Z][A-Z\s:&()'’-]{4,}$/.test(first) && first.length < 120)
         );
         if (isHeading) {
           return <h3 key={index} className="pt-2 text-base font-bold text-gray-900">{first.replace(/^#{1,4}\s+/, '')}</h3>;
