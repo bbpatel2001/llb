@@ -110,12 +110,13 @@ export const quizzesApi = {
  * Papers API
  */
 export const papersApi = {
-  getAll: (skip = 0, limit = 20, semester?: number, subject?: string) => {
+  getAll: (skip = 0, limit = 20, semester?: number, subject?: string, university?: string) => {
     const params = new URLSearchParams();
     params.append('skip', skip.toString());
     params.append('limit', limit.toString());
     if (semester) params.append('semester', semester.toString());
     if (subject) params.append('subject', subject);
+    if (university) params.append('university', university);
     return api.get(`/api/papers?${params.toString()}`);
   },
   getById: (id: string) => api.get(`/api/papers/${id}`),

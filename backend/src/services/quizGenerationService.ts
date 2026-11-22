@@ -346,6 +346,15 @@ export class QuizGenerationService {
     try {
       const attempt = await QuizAttempt.findById(attemptId);
       if (!attempt) throw new Error('Attempt not found');
+      if (attempt.status !== 'in_progress') {
+        return {
+          score: attempt.totalScore || 0,
+          totalMarks: attempt.totalMarks,
+          percentage: Number(attempt.percentage || 0).toFixed(2),
+          feedback: attempt.feedback || 'This attempt has already been submitted.',
+          totalTime: 0,
+        };
+      }
 
       // Calculate total score and percentage
       const totalScore = attempt.answers.reduce(

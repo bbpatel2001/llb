@@ -7,7 +7,7 @@ import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
 
 type Item = { targetId: string; viewedCount?: number; question?: { _id: string; questionText: string; subject: string } };
-type DashboardData = { profile: { name: string; university: string; semester: number; examLanguage: string }; context: { questionCount: number; paperCount: number }; continueStudying: Item | null; recentProgress: Item[]; dueFlashcards: Array<{ flashcardId?: { front?: string } }>; weakTopics: Array<{ topic: string; accuracy: number; answered: number }>; bookmarkedQuestions: Item[]; stats: { viewed: number; completed: number; quizAttempts: number; dueFlashcards: number } };
+type DashboardData = { profile: { name: string; university: string; semester: number; examLanguage: string }; context: { questionCount: number; paperCount: number }; syllabusProgress: Array<{ _id: string; subject: string; subjectCode: string; completed: number; total: number; percentage: number }>; continueStudying: Item | null; recentProgress: Item[]; dueFlashcards: Array<{ flashcardId?: { front?: string } }>; weakTopics: Array<{ topic: string; accuracy: number; answered: number }>; bookmarkedQuestions: Item[]; stats: { viewed: number; completed: number; quizAttempts: number; dueFlashcards: number } };
 const shorten = (value: string, max = 150) => value.length > max ? `${value.slice(0, max).trim()}…` : value;
 
 export function DashboardPage() {

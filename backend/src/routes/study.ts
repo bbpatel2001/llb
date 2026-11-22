@@ -30,6 +30,16 @@ router.get('/dashboard', async (req: Request, res: Response): Promise<any> => {
     Question.countDocuments(questionFilter),
     Paper.countDocuments({ semester, ...(universityPattern ? { university: universityPattern } : {}) }),
   ]);
+  const syllabusQuery: Record<string, unknown> = { semester, status: 'published' };
+  if (universityPattern) syllabusQuery.university = universityPattern;
+  const syllabi = await Syllabus.find(syllabusQuery).select('_id syllabusKey version subject subjectCode topics').lean();
+  const topicProgress = await StudyProgress.find({ userId, targetType: 'topic' }).select('targetId completedCount').lean();
+  const completedTopicIds = new Set(topicProgress.filter((item) => item.completedCount > 0).map((item) => item.targetId));
+  const syllabusProgress = syllabi.map((syllabus) => {
+    const topics = syllabus.topics.filter((topic) => topic.kind !== 'unit');
+    const completed = topics.filter((topic) => completedTopicIds.has(`${syllabus._id}:${syllabus.version}:${topic.topicKey}`)).length;
+    return { _id: syllabus._id, subject: syllabus.subject, subjectCode: syllabus.subjectCode, completed, total: topics.length, percentage: topics.length ? Math.round((completed / topics.length) * 100) : 0 };
+  });
   const ids = [...new Set([...progress, ...bookmarks].filter((item) => item.targetType === 'question').map((item) => item.targetId))];
   const questions = await Question.find({ _id: { $in: ids } }).select('_id questionText subject type semester tags source').lean();
   const byId = new Map(questions.map((question) => [String(question._id), question]));
@@ -44,7 +54,7 @@ router.get('/dashboard', async (req: Request, res: Response): Promise<any> => {
   }));
   const weakTopics = [...accuracy.entries()].map(([topic, value]) => ({ topic, accuracy: Math.round((value.correct / value.answered) * 100), answered: value.answered })).filter((item) => item.accuracy < 70).sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
   const recent = progress.filter((item) => item.targetType === 'question').map((item) => ({ ...item, question: byId.get(item.targetId) })).filter((item) => item.question);
-  return res.json({ profile: { name: req.user!.name, university, semester, examLanguage: req.user!.examLanguage || 'en' }, context: { questionCount, paperCount }, continueStudying: recent[0] || null, recentProgress: recent, dueFlashcards, weakTopics, bookmarkedQuestions: bookmarks.map((item) => ({ ...item, question: byId.get(item.targetId) })).filter((item) => item.question), stats: { viewed: progress.reduce((sum, item) => sum + item.viewedCount, 0), completed: progress.reduce((sum, item) => sum + item.completedCount, 0), quizAttempts: quizAttempts.length, dueFlashcards: dueFlashcards.length } });
+  return res.json({ profile: { name: req.user!.name, university, semester, examLanguage: req.user!.examLanguage || 'en' }, context: { questionCount, paperCount }, syllabusProgress, continueStudying: recent[0] || null, recentProgress: recent, dueFlashcards, weakTopics, bookmarkedQuestions: bookmarks.map((item) => ({ ...item, question: byId.get(item.targetId) })).filter((item) => item.question), stats: { viewed: progress.reduce((sum, item) => sum + item.viewedCount, 0), completed: progress.reduce((sum, item) => sum + item.completedCount, 0), quizAttempts: quizAttempts.length, dueFlashcards: dueFlashcards.length } });
 });
 
 const targetTypes = new Set(['question', 'answer', 'flashcard', 'case_law', 'paper', 'quiz', 'topic']);

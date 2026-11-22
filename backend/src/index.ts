@@ -124,11 +124,15 @@ app.get("/api", (_req: Request, res: Response) => {
 // Get all papers
 app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
   try {
-    const { semester, subject, skip = 0, limit = 20 } = req.query;
+    const { semester, subject, university, skip = 0, limit = 20 } = req.query;
     
     const query: any = { fileName: { $not: /^semester1-syllabus-working-blueprint/i } };
     if (semester) query.semester = parseInt(semester as string);
     if (subject) query.subject = subject as string;
+    if (university) {
+      const value = String(university).trim();
+      query.university = { $regex: `^${escapeRegex(value === 'Gujarat University' ? 'GU' : value)}$`, $options: 'i' };
+    }
 
     const papers = await Paper.find(query)
       .skip(parseInt(skip as string))

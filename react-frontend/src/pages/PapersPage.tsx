@@ -30,7 +30,7 @@ export function PapersPage() {
     try {
       setLoading(true);
       setError(null);
-      const response = await papersApi.getAll(0, 500);
+      const response = await papersApi.getAll(0, 500, user?.llbSemester, undefined, user?.university === 'Gujarat University' ? 'GU' : user?.university);
       const data = response.data.papers || [];
       setPapers(data);
       setUniversities(Array.from(new Set(data.map((paper: Paper) => paper.university))).filter((value): value is string => Boolean(value)).sort());
@@ -46,7 +46,7 @@ export function PapersPage() {
   useEffect(() => {
     void fetchPapers();
     void questionsApi.getFilters().then((response) => setSubjects(response.data.subjects || [])).catch(() => undefined);
-  }, []);
+  }, [user?.llbSemester, user?.university]);
 
   const filteredPapers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
