@@ -21,6 +21,7 @@ export class QuizGenerationService {
     isPaid: boolean;
     tags?: string[];
     visibility?: 'public' | 'private' | 'draft';
+    duration?: number;
   }): Promise<IQuiz> {
     try {
       // Fetch questions and calculate total marks
@@ -39,7 +40,7 @@ export class QuizGenerationService {
       }));
 
       const totalMarks = quizQuestions.reduce((sum, q) => sum + q.marks, 0);
-      const duration = Math.ceil((questions.length * 1.5) / 60); // 1.5 min per question average
+      const duration = data.duration || Math.max(5, Math.ceil((questions.length * 1.5) / 60));
 
       const quiz = new Quiz({
         title: data.title,

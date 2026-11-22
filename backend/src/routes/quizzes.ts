@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { Quiz, QuizAttempt } from '../models/Quiz';
+import { Question } from '../models/Question';
 import QuizGenerationService from '../services/quizGenerationService';
 import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
 
@@ -7,6 +8,43 @@ const router = Router();
 
 // Practice tests and their content are available only to signed-in users.
 router.use(authenticate);
+
+/** Create a student-accessible timed exam from the current semester question bank. */
+router.post('/timed', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const requestedCount = Math.min(Math.max(Number(req.body.questionCount) || 20, 5), 50);
+    const semester = req.user!.llbSemester || 1;
+    const university = req.user!.university || '';
+    const query: Record<string, unknown> = {
+      semester,
+      reviewStatus: { $ne: 'rejected' },
+      options: { $exists: true, $type: 'array', $not: { $size: 0 } },
+    };
+    if (university) {
+      const escaped = university.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query['source.university'] = { $regex: escaped === 'Gujarat University' ? '^(GU|Gujarat University)$' : `^${escaped}$`, $options: 'i' };
+    }
+    const questions = await Question.find(query).select('_id subject marks').limit(requestedCount).lean();
+    if (questions.length < 5) return res.status(400).json({ error: `Only ${questions.length} answerable MCQ questions are available for Semester ${semester}.` });
+    const subject = questions.every((question) => question.subject === questions[0].subject) ? questions[0].subject : 'Mixed subjects';
+    const quiz = await QuizGenerationService.createQuiz({
+      title: `${university || 'LLB'} Semester ${semester} Timed Exam`,
+      description: 'A timed practice exam generated from your current semester question bank.',
+      subject,
+      semester,
+      difficulty: 'intermediate',
+      questionIds: questions.map((question) => String(question._id)),
+      createdBy: req.user!.id,
+      isPaid: false,
+      visibility: 'private',
+      tags: ['timed-exam', 'personalized'],
+      duration: Math.max(15, Math.ceil(questions.length * 1.5)),
+    });
+    return res.status(201).json({ success: true, quiz, questionCount: questions.length, duration: quiz.duration });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
 
 async function assertAttemptOwnership(req: Request, res: Response, attemptId: string): Promise<boolean> {
   const attempt = await QuizAttempt.findOne({ _id: attemptId, userId: req.user!.id }).select('_id').lean();
