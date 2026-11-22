@@ -125,7 +125,7 @@ export const papersApi = {
  * Questions API
  */
 export const questionsApi = {
-  getAll: (params: { semester?: string; subject?: string; type?: string; search?: string; skip?: number; limit?: number } = {}) =>
+  getAll: (params: { semester?: string; subject?: string; type?: string; search?: string; university?: string; skip?: number; limit?: number } = {}) =>
     api.get('/api/questions', { params }),
   getBySemester: (semester: number, skip = 0, limit = 50, subject?: string, type?: string) =>
     api.get(`/api/questions/semester/${semester}`, { params: { skip, limit, subject, type } }),
@@ -152,7 +152,7 @@ export const answersApi = {
   getRatings: (answerId: string) => api.get(`/api/answers/${answerId}/ratings`),
   getPrivateReviews: (answerId: string) => api.get(`/api/answers/${answerId}/ratings/reviews`),
   rate: (answerId: string, rating: number, comment?: string) => api.post(`/api/answers/${answerId}/ratings`, { rating, comment }),
-  verify: (answerId: string, data: { verified: boolean; qualityScore?: number; reviewStatus: 'approved' | 'review_required'; reviewNotes?: string }) => api.patch(`/api/answers/${answerId}/verify`, data),
+  verify: (answerId: string, data: { verified: boolean; qualityScore?: number; reviewStatus: 'approved' | 'review_required'; reviewNotes?: string; legalStatus?: 'current' | 'review_required' | 'outdated'; legalReviewNote?: string; lastVerifiedAt?: string }) => api.patch(`/api/answers/${answerId}/verify`, data),
 };
 
 /**
@@ -188,6 +188,7 @@ export default api;
  * Authenticated study state API
  */
 export const studyApi = {
+  getDashboard: () => api.get('/api/study/dashboard'),
   getSummary: () => api.get('/api/study/summary'),
   getProgress: (targetType?: string, targetId?: string) => api.get('/api/study/progress', { params: { targetType, targetId } }),
   updateProgress: (targetType: string, targetId: string, payload: { viewedIncrement?: number; answeredIncrement?: number; correctIncrement?: number; completedIncrement?: number; timeSpentSeconds?: number; completed?: boolean }) =>

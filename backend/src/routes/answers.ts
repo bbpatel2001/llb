@@ -397,7 +397,7 @@ router.get('/search', async (req: Request, res: Response): Promise<any> => {
 router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
-    const { verified, qualityScore, reviewStatus, reviewNotes } = req.body;
+    const { verified, qualityScore, reviewStatus, reviewNotes, legalStatus, legalReviewNote, lastVerifiedAt } = req.body;
 
     const existing = await Answer.findById(answerId);
     if (!existing) return res.status(404).json({ error: 'Answer not found' });
@@ -410,6 +410,9 @@ router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor
         reviewStatus: nextReviewStatus,
         ...(existing.translationStatus ? { translationStatus: nextReviewStatus === 'approved' ? 'approved' : nextReviewStatus === 'review_required' ? 'review_required' : 'rejected' } : {}),
         reviewNotes: typeof reviewNotes === 'string' ? reviewNotes : undefined,
+        legalStatus: ['current', 'review_required', 'outdated'].includes(legalStatus) ? legalStatus : undefined,
+        legalReviewNote: typeof legalReviewNote === 'string' ? legalReviewNote : undefined,
+        lastVerifiedAt: lastVerifiedAt ? new Date(lastVerifiedAt) : (legalStatus === 'current' ? new Date() : undefined),
         reviewedAt: new Date(),
         reviewedBy: req.user!.id,
       },

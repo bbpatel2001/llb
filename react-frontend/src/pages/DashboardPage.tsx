@@ -1,139 +1,26 @@
-import { useState, useEffect } from 'react';
-import { StatsCard, LoadingSpinner, ErrorMessage } from '@/components';
-import { statsApi } from '@/lib/api';
-import { Stats } from '@/types';
-import { FileText, BookOpen, HelpCircle, PieChart } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Bookmark, Clock, FileText, Layers3, Target } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { studyApi } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
 
+type Item = { targetId: string; viewedCount?: number; question?: { _id: string; questionText: string; subject: string } };
+type DashboardData = { profile: { name: string; university: string; semester: number; examLanguage: string }; context: { questionCount: number; paperCount: number }; continueStudying: Item | null; recentProgress: Item[]; dueFlashcards: Array<{ flashcardId?: { front?: string } }>; weakTopics: Array<{ topic: string; accuracy: number; answered: number }>; bookmarkedQuestions: Item[]; stats: { viewed: number; completed: number; quizAttempts: number; dueFlashcards: number } };
+const shorten = (value: string, max = 150) => value.length > max ? `${value.slice(0, max).trim()}…` : value;
+
 export function DashboardPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
+  const { user } = useAuth();
+  const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchStats();
-  }, []);
-
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await statsApi.getOverview();
-      setStats(response.data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="text-gray-600 mt-2">Overview of platform statistics and content</p>
-      </div>
-
-      {loading ? (
-        <LoadingSpinner />
-      ) : error ? (
-        <ErrorMessage message={error} onRetry={fetchStats} />
-      ) : stats ? (
-        <>
-          {/* Main Stats */}
-          <div className="grid md:grid-cols-4 gap-6">
-            <StatsCard
-              icon={FileText}
-              label="Total Papers"
-              value={stats.totalPapers}
-              color="primary"
-            />
-            <StatsCard
-              icon={HelpCircle}
-              label="Total Questions"
-              value={stats.totalQuestions}
-              color="blue"
-            />
-            <StatsCard
-              icon={BookOpen}
-              label="Question Types"
-              value={Object.keys(stats.byType).length}
-              color="green"
-            />
-            <StatsCard
-              icon={PieChart}
-              label="Subjects"
-              value={Object.keys(stats.bySubject).length}
-              color="purple"
-            />
-          </div>
-
-          {/* Breakdown */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* By Semester */}
-            <div className="bg-white rounded-lg shadow p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Questions by Semester</h2>
-              <div className="space-y-2">
-                {Object.entries(stats.bySemester).map(([semester, count]) => (
-                  <div key={semester} className="flex justify-between items-center">
-                    <span className="text-gray-600">Semester {semester}</span>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 w-32 h-2 bg-gray-200 rounded-full">
-                        <div
-                          className="h-full bg-primary-600 rounded-full"
-                          style={{
-                            width: `${(count / Math.max(...Object.values(stats.bySemester))) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="text-gray-900 font-medium w-12 text-right">{count}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* By Type */}
-            <div className="bg-white rounded-lg shadow p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Questions by Type</h2>
-              <div className="space-y-2">
-                {Object.entries(stats.byType).map(([type, count]) => (
-                  <div key={type} className="flex justify-between items-center">
-                    <span className="text-gray-600 capitalize">{type}</span>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 w-32 h-2 bg-gray-200 rounded-full">
-                        <div
-                          className="h-full bg-blue-600 rounded-full"
-                          style={{
-                            width: `${(count / Math.max(...Object.values(stats.byType))) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="text-gray-900 font-medium w-12 text-right">{count}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Top Subjects */}
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Subjects</h2>
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {Object.entries(stats.bySubject)
-                .sort(([, a], [, b]) => b - a)
-                .slice(0, 8)
-                .map(([subject, count]) => (
-                  <div key={subject} className="bg-gradient-to-br from-primary-50 to-blue-50 rounded p-4 border border-primary-100">
-                    <p className="text-sm font-medium text-gray-700 truncate">{subject}</p>
-                    <p className="text-2xl font-bold text-primary-600 mt-2">{count}</p>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </>
-      ) : null}
-    </div>
-  );
+  const load = async () => { try { setLoading(true); setError(null); setData((await studyApi.getDashboard()).data); } catch (requestError) { setError(getErrorMessage(requestError)); } finally { setLoading(false); } };
+  useEffect(() => { void load(); }, []);
+  if (loading) return <LoadingSpinner />;
+  if (error) return <ErrorMessage message={error} onRetry={load} />;
+  if (!data) return null;
+  const profile = data.profile || { name: user?.name || 'Student', university: user?.university || '', semester: user?.llbSemester || 1, examLanguage: user?.examLanguage || 'en' };
+  const actions = [{ label: 'Question Bank', description: 'Browse semester questions', to: '/questions', icon: BookOpen }, { label: 'Past Papers', description: 'Practise real exam patterns', to: '/papers', icon: FileText }, { label: 'Syllabus', description: 'Follow units and topics', to: '/syllabi', icon: Layers3 }, { label: 'Flashcards', description: 'Review due prompts', to: '/flashcards', icon: Bookmark }, { label: 'Quizzes', description: 'Test your recall', to: '/quizzes', icon: Target }];
+  return <div className="space-y-7"><section className="rounded-2xl bg-gradient-to-br from-slate-950 via-primary-900 to-primary-700 p-7 text-white shadow-lg sm:p-9"><p className="text-sm font-semibold uppercase tracking-wider text-primary-200">Your exam home</p><h1 className="mt-2 text-3xl font-bold">Keep your momentum, {profile.name.split(' ')[0]}.</h1><p className="mt-3 text-primary-100">Semester {profile.semester} · {profile.university || 'University profile not set'} · Exam language: {profile.examLanguage.toUpperCase()}</p><div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['Viewed', data.stats.viewed], ['Completed', data.stats.completed], ['Quiz attempts', data.stats.quizAttempts], ['Due flashcards', data.stats.dueFlashcards]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-white/10 p-4"><p className="text-2xl font-bold">{value}</p><p className="mt-1 text-xs text-primary-100">{label}</p></div>)}</div></section><section><div className="mb-4 flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-widest text-primary-600">Start here</p><h2 className="mt-1 text-2xl font-bold text-slate-950">Choose your next move</h2></div><p className="text-sm text-slate-500">{data.context.questionCount} questions · {data.context.paperCount} papers in context</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{actions.map(({ label, description, to, icon: Icon }) => <Link key={label} to={to} className="group rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:ring-primary-300"><Icon className="h-6 w-6 text-primary-600" /><h3 className="mt-4 font-semibold text-slate-900">{label}</h3><p className="mt-1 text-xs text-slate-500">{description}</p><ArrowRight className="mt-4 h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-primary-600" /></Link>)}</div></section><div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]"><section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><p className="text-xs font-bold uppercase tracking-widest text-primary-600">Continue studying</p><h2 className="mt-1 text-xl font-bold text-slate-950">Pick up where you left off</h2>{data.continueStudying?.question ? <Link to={`/questions/${data.continueStudying.question._id}`} className="mt-5 block rounded-xl bg-primary-50 p-5"><p className="text-xs font-bold uppercase tracking-wide text-primary-700">{data.continueStudying.question.subject}</p><p className="mt-2 font-medium leading-6 text-slate-900">{shorten(data.continueStudying.question.questionText)}</p><p className="mt-3 text-xs text-slate-500">Viewed {data.continueStudying.viewedCount || 0} times · Open question →</p></Link> : <p className="mt-5 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Open a question to create your first study trail.</p>}<div className="mt-4 space-y-2">{data.recentProgress.slice(1, 4).map((item) => item.question && <Link key={item.targetId} to={`/questions/${item.question._id}`} className="flex gap-3 rounded-lg p-2 hover:bg-slate-50"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" /><span className="text-sm text-slate-700">{shorten(item.question.questionText, 100)}<span className="block text-xs text-slate-400">{item.question.subject}</span></span></Link>)}</div></section><section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Focus areas</p><h2 className="mt-1 text-xl font-bold text-slate-950">Topics to revisit</h2>{data.weakTopics.length ? <div className="mt-5 space-y-4">{data.weakTopics.map((topic) => <div key={topic.topic}><div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{topic.topic}</span><span className="font-semibold text-amber-700">{topic.accuracy}%</span></div><div className="mt-2 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-amber-400" style={{ width: `${topic.accuracy}%` }} /></div><p className="mt-1 text-xs text-slate-500">Based on {topic.answered} quiz answers</p></div>)}</div> : <p className="mt-5 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Complete a quiz and your weaker topics will appear here.</p>}</section></div><div className="grid gap-6 lg:grid-cols-2"><section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><h2 className="text-xl font-bold text-slate-950">Due flashcards</h2>{data.dueFlashcards.length ? <ul className="mt-4 space-y-2">{data.dueFlashcards.slice(0, 5).map((card, index) => <li key={index} className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{card.flashcardId?.front || 'Flashcard ready for review'}</li>)}</ul> : <p className="mt-4 text-sm text-slate-600">You’re all caught up. Nice work.</p>}</section><section className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200"><h2 className="text-xl font-bold text-slate-950">Bookmarked questions</h2>{data.bookmarkedQuestions.length ? <ul className="mt-4 space-y-3">{data.bookmarkedQuestions.slice(0, 5).map((item) => item.question && <li key={item.targetId}><Link to={`/questions/${item.question._id}`} className="text-sm font-medium text-slate-800 hover:text-primary-700">{shorten(item.question.questionText, 110)}</Link><p className="mt-1 text-xs text-slate-500">{item.question.subject}</p></li>)}</ul> : <p className="mt-4 text-sm text-slate-600">Save questions you want to revisit.</p>}</section></div></div>;
 }

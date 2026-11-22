@@ -83,6 +83,11 @@ export interface Answer {
   formattedContent?: Array<{ type: 'heading' | 'paragraph' | 'bold' | 'line' | 'table'; text?: string; rows?: string[][] }>;
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
+  verified?: boolean;
+  legalStatus?: 'current' | 'review_required' | 'outdated';
+  legalReviewNote?: string;
+  lastVerifiedAt?: string;
+  sources?: Array<{ type: string; title: string; author?: string; year?: number }>;
   ratingAverage?: number;
   ratingCount?: number;
   createdAt: string;

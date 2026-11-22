@@ -9,9 +9,43 @@ import { FlashcardAttempt } from '../models/FlashcardAttempt';
 import { Flashcard } from '../models/Flashcard';
 import { Question } from '../models/Question';
 import { Syllabus } from '../models/Syllabus';
+import { QuizAttempt } from '../models/Quiz';
+import { Paper } from '../models/Paper';
 
 const router = Router();
 router.use(authenticate);
+
+router.get('/dashboard', async (req: Request, res: Response): Promise<any> => {
+  const userId = new mongoose.Types.ObjectId(req.user!.id);
+  const semester = req.user!.llbSemester || 1;
+  const university = req.user!.university || '';
+  const universityPattern = /gujarat university|^gu$/i.test(university) ? /^(GU|Gujarat University)$/i : university ? new RegExp(university.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : undefined;
+  const questionFilter: Record<string, unknown> = { semester, reviewStatus: { $ne: 'rejected' } };
+  if (universityPattern) questionFilter['source.university'] = universityPattern;
+  const [progress, bookmarks, dueFlashcards, quizAttempts, questionCount, paperCount] = await Promise.all([
+    StudyProgress.find({ userId }).sort({ updatedAt: -1 }).limit(8).lean(),
+    Bookmark.find({ userId, targetType: 'question' }).sort({ createdAt: -1 }).limit(6).lean(),
+    FlashcardProgress.find({ userId, $or: [{ nextReviewAt: { $lte: new Date() } }, { nextReviewAt: { $exists: false } }] }).populate('flashcardId', 'front back deckId').sort({ nextReviewAt: 1 }).limit(8).lean(),
+    QuizAttempt.find({ userId, status: { $in: ['submitted', 'graded'] } }).sort({ submittedAt: -1 }).limit(20).lean(),
+    Question.countDocuments(questionFilter),
+    Paper.countDocuments({ semester, ...(universityPattern ? { university: universityPattern } : {}) }),
+  ]);
+  const ids = [...new Set([...progress, ...bookmarks].filter((item) => item.targetType === 'question').map((item) => item.targetId))];
+  const questions = await Question.find({ _id: { $in: ids } }).select('_id questionText subject type semester tags source').lean();
+  const byId = new Map(questions.map((question) => [String(question._id), question]));
+  const quizIds = quizAttempts.flatMap((attempt) => attempt.answers.map((answer) => String(answer.questionId)));
+  const quizQuestions = await Question.find({ _id: { $in: quizIds } }).select('_id subject tags').lean();
+  const quizById = new Map(quizQuestions.map((question) => [String(question._id), question]));
+  const accuracy = new Map<string, { correct: number; answered: number }>();
+  quizAttempts.forEach((attempt) => attempt.answers.forEach((answer) => {
+    const question = quizById.get(String(answer.questionId));
+    const labels = question?.tags?.length ? question.tags : question?.subject ? [question.subject] : [];
+    labels.forEach((label) => { const value = accuracy.get(label) || { correct: 0, answered: 0 }; value.answered += 1; value.correct += answer.isCorrect ? 1 : 0; accuracy.set(label, value); });
+  }));
+  const weakTopics = [...accuracy.entries()].map(([topic, value]) => ({ topic, accuracy: Math.round((value.correct / value.answered) * 100), answered: value.answered })).filter((item) => item.accuracy < 70).sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
+  const recent = progress.filter((item) => item.targetType === 'question').map((item) => ({ ...item, question: byId.get(item.targetId) })).filter((item) => item.question);
+  return res.json({ profile: { name: req.user!.name, university, semester, examLanguage: req.user!.examLanguage || 'en' }, context: { questionCount, paperCount }, continueStudying: recent[0] || null, recentProgress: recent, dueFlashcards, weakTopics, bookmarkedQuestions: bookmarks.map((item) => ({ ...item, question: byId.get(item.targetId) })).filter((item) => item.question), stats: { viewed: progress.reduce((sum, item) => sum + item.viewedCount, 0), completed: progress.reduce((sum, item) => sum + item.completedCount, 0), quizAttempts: quizAttempts.length, dueFlashcards: dueFlashcards.length } });
+});
 
 const targetTypes = new Set(['question', 'answer', 'flashcard', 'case_law', 'paper', 'quiz', 'topic']);
 

@@ -198,7 +198,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
 // Get all questions with semester, subject, type, and text filters
 app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   try {
-    const { semester, subject, type, search, skip = 0, limit = 50 } = req.query;
+    const { semester, subject, type, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
     if (semester) {
       const semesterValues = (Array.isArray(semester) ? semester : [semester])
@@ -209,12 +209,21 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       if (semesterValues.length > 1) query.semester = { $in: [...new Set(semesterValues)] };
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
+    if (university) {
+      const universityValue = String(university).trim();
+      query.$or = [
+        { 'source.university': { $regex: `^${escapeRegex(universityValue)}$`, $options: 'i' } },
+        { 'source.university': { $regex: `^${escapeRegex(universityValue === 'Gujarat University' ? 'GU' : 'Gujarat University')}$`, $options: 'i' } },
+      ];
+    }
     if (type) query.type = (type as string).toUpperCase();
     if (search) {
-      query.$or = [
+      query.$and = [{
+        $or: [
         { questionText: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
         { tags: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
-      ];
+        ],
+      }];
     }
     const offset = parseInt(skip as string);
     const pageSize = Math.min(parseInt(limit as string), 100);

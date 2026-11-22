@@ -4,13 +4,15 @@ import { questionsApi } from '@/lib/api';
 import { Question } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
 import { SEMESTER1_SUBJECTS } from '@/lib/semester1Subjects';
+import { useAuth } from '@/context/AuthContext';
 
 const types = ['LONG', 'SHORT', 'MCQ', 'CASE_STUDY', 'DESCRIPTIVE'];
 
 export function QuestionsPage() {
+  const { user } = useAuth();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
-  const [selectedSemesters, setSelectedSemesters] = useState<number[]>([]);
+  const [selectedSemesters, setSelectedSemesters] = useState<number[]>(() => user?.llbSemester ? [user.llbSemester] : []);
   const [semesterMenuOpen, setSemesterMenuOpen] = useState(false);
   const [subject, setSubject] = useState('');
   const [type, setType] = useState('');
@@ -29,13 +31,13 @@ export function QuestionsPage() {
     const load = async () => {
       try {
         setLoading(true); setError(null);
-        const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, search: search || undefined, skip: (page - 1) * limit, limit });
+        const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, search: search || undefined, university: user?.university || undefined, skip: (page - 1) * limit, limit });
         setQuestions(response.data.questions || []); setTotal(response.data.total || 0);
       } catch (err) { setError(getErrorMessage(err)); }
       finally { setLoading(false); }
     };
     load();
-  }, [selectedSemesters, subject, type, search, page]);
+  }, [selectedSemesters, subject, type, search, page, user?.university]);
 
   const reset = () => { setSelectedSemesters([]); setSubject(''); setType(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
   const pages = Math.max(1, Math.ceil(total / limit));

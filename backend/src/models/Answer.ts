@@ -68,6 +68,9 @@ export interface IAnswer extends Document {
   verified: boolean;
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
+  legalStatus?: 'current' | 'review_required' | 'outdated';
+  legalReviewNote?: string;
+  lastVerifiedAt?: Date;
   reviewedAt?: Date;
   reviewedBy?: mongoose.Types.ObjectId;
   ratingAverage?: number;
@@ -202,6 +205,9 @@ const AnswerSchema = new Schema<IAnswer>(
       index: true,
     },
     reviewNotes: String,
+    legalStatus: { type: String, enum: ['current', 'review_required', 'outdated'], default: 'review_required', index: true },
+    legalReviewNote: String,
+    lastVerifiedAt: Date,
     reviewedAt: Date,
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     ratingAverage: { type: Number, min: 0, max: 5, default: 0 },

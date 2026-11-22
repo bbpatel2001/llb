@@ -6,8 +6,10 @@ import { papersApi, questionsApi } from '@/lib/api';
 import { Paper } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
 import { SEMESTER1_SUBJECTS } from '@/lib/semester1Subjects';
+import { useAuth } from '@/context/AuthContext';
 
 export function PapersPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [papers, setPapers] = useState<Paper[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -15,9 +17,9 @@ export function PapersPage() {
   const [years, setYears] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [semester, setSemester] = useState<number | undefined>(() => searchParams.get('semester') ? Number(searchParams.get('semester')) : undefined);
+  const [semester, setSemester] = useState<number | undefined>(() => searchParams.get('semester') ? Number(searchParams.get('semester')) : user?.llbSemester);
   const [subject, setSubject] = useState(() => searchParams.get('subject') || '');
-  const [university, setUniversity] = useState(() => searchParams.get('university') || '');
+  const [university, setUniversity] = useState(() => searchParams.get('university') || (user?.university === 'Gujarat University' ? 'GU' : user?.university || ''));
   const [year, setYear] = useState(() => searchParams.get('year') || '');
   const [sortOrder, setSortOrder] = useState('relevant');
   const [searchQuery, setSearchQuery] = useState('');

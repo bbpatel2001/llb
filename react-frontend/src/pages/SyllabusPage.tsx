@@ -5,16 +5,18 @@ import { ErrorMessage, LoadingSpinner } from '@/components';
 import { syllabiApi } from '@/lib/api';
 import { Syllabus, SyllabusUniversitySummary } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 
 function categoryLabel(category?: Syllabus['courseCategory']): string {
   return category ? category.replace('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) : 'Course';
 }
 
 export function SyllabusPage() {
+  const { user } = useAuth();
   const [syllabi, setSyllabi] = useState<Syllabus[]>([]);
   const [universities, setUniversities] = useState<SyllabusUniversitySummary[]>([]);
-  const [selectedUniversity, setSelectedUniversity] = useState('all');
-  const [semester, setSemester] = useState<'all' | number>('all');
+  const [selectedUniversity, setSelectedUniversity] = useState(() => user?.university || 'all');
+  const [semester, setSemester] = useState<'all' | number>(() => user?.llbSemester || 'all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

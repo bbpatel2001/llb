@@ -312,8 +312,9 @@ export class QuizGenerationService {
       if (!quiz || !quiz.questions.some((entry) => entry.questionId.toString() === questionId)) {
         throw new Error('Question is not part of this quiz');
       }
-      if (attempt.answers.some((answer) => answer.questionId.toString() === questionId)) {
-        throw new Error('Question has already been answered');
+      if (Date.now() - attempt.startedAt.getTime() >= Math.max(1, quiz.duration) * 60_000) {
+        await this.submitQuiz(attemptId);
+        return { isCorrect: false, marksObtained: 0, expired: true };
       }
 
       const question = await Question.findById(questionId);
@@ -322,13 +323,10 @@ export class QuizGenerationService {
       const isCorrect = selectedAnswer === question.correctAnswer;
       const marksObtained = isCorrect ? (question.marks || 10) : 0;
 
-      attempt.answers.push({
-        questionId: questionId as any,
-        selectedAnswer,
-        isCorrect,
-        marksObtained,
-        timeSpent,
-      });
+      const answer = { questionId: questionId as any, selectedAnswer, isCorrect, marksObtained, timeSpent };
+      const existingIndex = attempt.answers.findIndex((entry) => entry.questionId.toString() === questionId);
+      if (existingIndex >= 0) attempt.answers[existingIndex] = answer;
+      else attempt.answers.push(answer);
 
       await attempt.save();
 
