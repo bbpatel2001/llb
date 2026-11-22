@@ -9,21 +9,38 @@ const router = Router();
 // Practice tests and their content are available only to signed-in users.
 router.use(authenticate);
 
+function timedQuestionQuery(req: Request): Record<string, unknown> {
+  const query: Record<string, unknown> = {
+    semester: req.user!.llbSemester || 1,
+    reviewStatus: { $ne: 'rejected' },
+    options: { $exists: true, $type: 'array', $not: { $size: 0 } },
+    correctAnswer: { $exists: true, $nin: [null, ''] },
+  };
+  const university = req.user!.university || '';
+  if (university) {
+    const escaped = university.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query['source.university'] = { $regex: escaped === 'Gujarat University' ? '^(GU|Gujarat University)$' : `^${escaped}$`, $options: 'i' };
+  }
+  return query;
+}
+
+router.get('/timed/availability', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const available = await Question.countDocuments(timedQuestionQuery(req));
+    return res.json({ available, minimumRequired: 5, canStart: available >= 5, semester: req.user!.llbSemester || 1, university: req.user!.university || '' });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
 /** Create a student-accessible timed exam from the current semester question bank. */
 router.post('/timed', async (req: Request, res: Response): Promise<any> => {
   try {
     const requestedCount = Math.min(Math.max(Number(req.body.questionCount) || 20, 5), 50);
     const semester = req.user!.llbSemester || 1;
     const university = req.user!.university || '';
-    const query: Record<string, unknown> = {
-      semester,
-      reviewStatus: { $ne: 'rejected' },
-      options: { $exists: true, $type: 'array', $not: { $size: 0 } },
-    };
-    if (university) {
-      const escaped = university.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      query['source.university'] = { $regex: escaped === 'Gujarat University' ? '^(GU|Gujarat University)$' : `^${escaped}$`, $options: 'i' };
-    }
+    const query = timedQuestionQuery(req);
+    query.correctAnswer = { $exists: true, $nin: [null, ''] };
     const questions = await Question.find(query).select('_id subject marks').limit(requestedCount).lean();
     if (questions.length < 5) return res.status(400).json({ error: `Only ${questions.length} answerable MCQ questions are available for Semester ${semester}.` });
     const subject = questions.every((question) => question.subject === questions[0].subject) ? questions[0].subject : 'Mixed subjects';

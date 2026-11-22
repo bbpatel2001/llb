@@ -32,17 +32,16 @@ export function QuizPage() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [timedCount, setTimedCount] = useState(20);
+  const [timedAvailability, setTimedAvailability] = useState<{ available: number; minimumRequired: number; canStart: boolean } | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
     setLoading(true);
     setError(null);
-    const request = quizId ? quizzesApi.getById(quizId) : quizzesApi.getAll({ limit: 50 });
+    const request = quizId
+      ? quizzesApi.getById(quizId).then((response) => setQuiz(response.data.quiz))
+      : Promise.all([quizzesApi.getAll({ limit: 50 }), quizzesApi.timedAvailability()]).then(([quizResponse, availabilityResponse]) => { setQuizzes(quizResponse.data.quizzes || []); setTimedAvailability(availabilityResponse.data); });
     request
-      .then((response) => {
-        if (quizId) setQuiz(response.data.quiz);
-        else setQuizzes(response.data.quizzes || []);
-      })
       .catch((requestError) => setError(getErrorMessage(requestError)))
       .finally(() => setLoading(false));
   }, [authLoading, quizId]);
@@ -117,7 +116,7 @@ export function QuizPage() {
     return (
       <div className="space-y-6">
         <div><h1 className="text-3xl font-bold text-gray-900">Practice Tests</h1><p className="mt-2 text-gray-600">Choose a published quiz from the question bank.</p></div>
-        <div className="rounded-xl border border-primary-200 bg-primary-50 p-6 shadow-sm"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-primary-700">Personalized timed exam</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Start a real countdown exam</h2><p className="mt-2 max-w-2xl text-sm text-gray-700">Generate an exam from your Semester {user?.llbSemester || 1} answerable questions. Answers save as you go and the exam submits automatically when time ends.</p></div><div className="flex items-center gap-2"><select value={timedCount} onChange={(event) => setTimedCount(Number(event.target.value))} className="rounded-lg border border-primary-200 bg-white px-3 py-2 text-sm"><option value={10}>10 questions</option><option value={20}>20 questions</option><option value={30}>30 questions</option></select><button type="button" onClick={() => void createTimedExam()} disabled={working} className="rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{working ? 'Preparing…' : 'Start timed exam'}</button></div></div></div>
+        <div className="rounded-xl border border-primary-200 bg-primary-50 p-6 shadow-sm"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-primary-700">Personalized timed exam</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Start a real countdown exam</h2><p className="mt-2 max-w-2xl text-sm text-gray-700">Generate an exam from your Semester {user?.llbSemester || 1} answerable questions. Answers save as you go and the exam submits automatically when time ends.</p>{timedAvailability && !timedAvailability.canStart && <p className="mt-3 text-sm font-semibold text-red-700">Unavailable: only {timedAvailability.available} verified answerable questions are available; at least {timedAvailability.minimumRequired} are required.</p>}</div><div className="flex items-center gap-2"><select value={timedCount} onChange={(event) => setTimedCount(Number(event.target.value))} disabled={!timedAvailability?.canStart} className="rounded-lg border border-primary-200 bg-white px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"><option value={10}>10 questions</option><option value={20}>20 questions</option><option value={30}>30 questions</option></select><button type="button" onClick={() => void createTimedExam()} disabled={working || !timedAvailability?.canStart} className="rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{working ? 'Preparing…' : timedAvailability?.canStart ? 'Start timed exam' : 'Not available'}</button></div></div></div>
         {quizzes.length === 0 ? (
           <div className="rounded-xl bg-white p-8 shadow-sm ring-1 ring-gray-100">
             <h2 className="text-xl font-semibold text-gray-900">Published practice tests are coming soon</h2>

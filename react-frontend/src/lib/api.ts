@@ -95,6 +95,7 @@ export const caseLawsApi = {
  */
 export const quizzesApi = {
   createTimed: (questionCount = 20) => api.post('/api/quizzes/timed', { questionCount }),
+  timedAvailability: () => api.get('/api/quizzes/timed/availability'),
   getAll: (params: { subject?: string; semester?: number; difficulty?: string; skip?: number; limit?: number } = {}) =>
     api.get('/api/quizzes', { params }),
   getById: (quizId: string) => api.get(`/api/quizzes/${quizId}`),
