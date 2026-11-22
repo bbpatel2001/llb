@@ -1,5 +1,6 @@
 import { Quiz, QuizAttempt, IQuiz } from '../models/Quiz';
 import { Question, IQuestion } from '../models/Question';
+import { Flashcard } from '../models/Flashcard';
 
 /**
  * Quiz Generation Service
@@ -184,6 +185,18 @@ export class QuizGenerationService {
 
       if (!quiz) throw new Error('Quiz not found');
 
+      const questionIds = quiz.questions.map((entry) => (entry.questionId as any)?._id).filter(Boolean);
+      const flashcards = await Flashcard.find({ sourceQuestionId: { $in: questionIds }, optionStatus: { $in: ['approved', 'source'] } }).select('sourceQuestionId options correctAnswer').lean();
+      const flashcardByQuestion = new Map(flashcards.map((card) => [String(card.sourceQuestionId), card]));
+      quiz.questions.forEach((entry) => {
+        const question = entry.questionId as any;
+        const flashcard = flashcardByQuestion.get(String(question?._id));
+        if (question && flashcard && (!question.options || question.options.length < 2)) {
+          question.options = flashcard.options;
+          question.correctAnswer = flashcard.correctAnswer;
+        }
+      });
+
       return quiz;
     } catch (error) {
       throw new Error(`Failed to get quiz: ${error}`);
@@ -318,10 +331,11 @@ export class QuizGenerationService {
         return { isCorrect: false, marksObtained: 0, expired: true };
       }
 
-      const question = await Question.findById(questionId);
+      const question = await Question.findById(questionId).lean();
       if (!question) throw new Error('Question not found');
 
-      const isCorrect = selectedAnswer === question.correctAnswer;
+      const flashcard = await Flashcard.findOne({ sourceQuestionId: questionId, optionStatus: { $in: ['approved', 'source'] } }).select('correctAnswer').lean();
+      const isCorrect = selectedAnswer === (question.correctAnswer || flashcard?.correctAnswer);
       const marksObtained = isCorrect ? (question.marks || 10) : 0;
 
       const answer = { questionId: questionId as any, selectedAnswer, isCorrect, marksObtained, timeSpent };

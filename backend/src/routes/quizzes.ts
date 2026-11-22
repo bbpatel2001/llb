@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Quiz, QuizAttempt } from '../models/Quiz';
 import { Question } from '../models/Question';
+import { Flashcard } from '../models/Flashcard';
 import QuizGenerationService from '../services/quizGenerationService';
 import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
 
@@ -13,8 +14,6 @@ function timedQuestionQuery(req: Request): Record<string, unknown> {
   const query: Record<string, unknown> = {
     semester: req.user!.llbSemester || 1,
     reviewStatus: { $ne: 'rejected' },
-    options: { $exists: true, $type: 'array', $not: { $size: 0 } },
-    correctAnswer: { $exists: true, $nin: [null, ''] },
   };
   const university = req.user!.university || '';
   if (university) {
@@ -24,9 +23,22 @@ function timedQuestionQuery(req: Request): Record<string, unknown> {
   return query;
 }
 
+async function getTimedQuestions(req: Request) {
+  const questions = await Question.find(timedQuestionQuery(req)).select('_id subject marks options correctAnswer').lean();
+  const questionIds = questions.map((question) => question._id);
+  const flashcards = await Flashcard.find({ sourceQuestionId: { $in: questionIds }, optionStatus: { $in: ['approved', 'source'] }, correctAnswer: { $exists: true, $nin: [null, ''] } }).select('sourceQuestionId options correctAnswer').lean();
+  const flashcardByQuestion = new Map(flashcards.map((card) => [String(card.sourceQuestionId), card]));
+  return questions.filter((question) => {
+    const card = flashcardByQuestion.get(String(question._id));
+    const options = question.options?.length ? question.options : card?.options;
+    const correctAnswer = question.correctAnswer || card?.correctAnswer;
+    return Boolean(options && options.length >= 2 && correctAnswer);
+  });
+}
+
 router.get('/timed/availability', async (req: Request, res: Response): Promise<any> => {
   try {
-    const available = await Question.countDocuments(timedQuestionQuery(req));
+    const available = (await getTimedQuestions(req)).length;
     return res.json({ available, minimumRequired: 5, canStart: available >= 5, semester: req.user!.llbSemester || 1, university: req.user!.university || '' });
   } catch (error) {
     return res.status(500).json({ error: (error as Error).message });
@@ -39,9 +51,7 @@ router.post('/timed', async (req: Request, res: Response): Promise<any> => {
     const requestedCount = Math.min(Math.max(Number(req.body.questionCount) || 20, 5), 50);
     const semester = req.user!.llbSemester || 1;
     const university = req.user!.university || '';
-    const query = timedQuestionQuery(req);
-    query.correctAnswer = { $exists: true, $nin: [null, ''] };
-    const questions = await Question.find(query).select('_id subject marks').limit(requestedCount).lean();
+    const questions = (await getTimedQuestions(req)).slice(0, requestedCount);
     if (questions.length < 5) return res.status(400).json({ error: `Only ${questions.length} answerable MCQ questions are available for Semester ${semester}.` });
     const subject = questions.every((question) => question.subject === questions[0].subject) ? questions[0].subject : 'Mixed subjects';
     const quiz = await QuizGenerationService.createQuiz({
