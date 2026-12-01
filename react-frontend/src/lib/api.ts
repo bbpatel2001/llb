@@ -65,7 +65,7 @@ export const authApi = {
 };
 
 export const contactApi = {
-  submit: (payload: { name: string; email: string; category: string; message: string; turnstileToken: string }) => api.post('/api/contact', payload),
+  submit: (payload: { name: string; email: string; category: string; message: string; turnstileToken: string; questionId?: string }) => api.post('/api/contact', payload),
 };
 
 /**
@@ -156,6 +156,7 @@ export const answersApi = {
   getPrivateReviews: (answerId: string) => api.get(`/api/answers/${answerId}/ratings/reviews`),
   rate: (answerId: string, rating: number, comment?: string) => api.post(`/api/answers/${answerId}/ratings`, { rating, comment }),
   verify: (answerId: string, data: { verified: boolean; qualityScore?: number; reviewStatus: 'approved' | 'review_required'; reviewNotes?: string; legalStatus?: 'current' | 'review_required' | 'outdated'; legalReviewNote?: string; lastVerifiedAt?: string }) => api.patch(`/api/answers/${answerId}/verify`, data),
+  update: (answerId: string, payload: Record<string, unknown>) => api.patch(`/api/answers/${answerId}`, payload),
 };
 
 /**
@@ -213,6 +214,8 @@ export const studyApi = {
 
 export const adminDashboardApi = {
   getOverview: () => api.get('/api/admin/overview'),
+  getR2Questions: (limit = 100) => api.get('/api/admin/r2/questions', { params: { limit } }),
+  getAnswerQualityQuestions: (skip = 0, limit = 100) => api.get('/api/admin/answer-quality/questions', { params: { skip, limit } }),
 };
 
 /**
@@ -234,6 +237,9 @@ export const adminApi = {
     api.get(`/api/admin/flashcards/deck/${deckId}`, { params: { limit } }),
   createFormattedAnswer: (payload: Record<string, unknown>) => api.post('/api/admin/formatted-answers', payload),
   getQuestionTranslations: (questionId: string) => api.get(`/api/admin/questions/${questionId}/translations`),
+  getQuestionAnswerQuality: (questionId: string) => api.get(`/api/admin/questions/${questionId}/answer-quality`),
+  updateQuestion: (questionId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/questions/${questionId}`, payload),
+  updateRelatedQuestions: (questionId: string, relatedQuestionIds: string[]) => api.put(`/api/admin/questions/${questionId}/related`, { relatedQuestionIds }),
   translateQuestion: (questionId: string, languages: string[]) => api.post(`/api/admin/questions/${questionId}/translations`, { languages }, { timeout: 120000 }),
 };
 

@@ -17,6 +17,7 @@ import { ContentGenerationService } from '../services/contentGenerationService';
 import { auditPrivilegedMutation } from '../middleware/security';
 import { isAnswerLanguage } from '../config/languages';
 import { translateAndSaveAnswer } from '../services/answerTranslationService';
+import { answerContentKey, isR2AnswerStorageEnabled, putAnswerContent } from '../services/answerContentStorage';
 
 const router = Router();
 router.use(authenticate, requireRole('admin'), auditPrivilegedMutation);
@@ -51,6 +52,60 @@ router.get('/questions/:questionId/translations', async (req: Request, res: Resp
   if (!mongoose.isValidObjectId(req.params.questionId)) return res.status(400).json({ error: 'Invalid question id' });
   const answers = await Answer.find({ questionId: req.params.questionId, translationStatus: { $exists: true } }).sort({ language: 1 });
   return res.json({ success: true, answers });
+});
+
+router.patch('/questions/:questionId', async (req: Request, res: Response): Promise<any> => {
+  if (!mongoose.isValidObjectId(req.params.questionId)) return res.status(400).json({ error: 'Invalid question id' });
+  const allowed = ['questionNumber', 'questionText', 'questionTextGu', 'subject', 'marks', 'type', 'difficulty', 'tags', 'reviewStatus'];
+  const updates = Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => allowed.includes(key)));
+  if (typeof updates.questionText === 'string' && !updates.questionText.trim()) return res.status(400).json({ error: 'Question text cannot be empty' });
+  if (updates.marks !== undefined) updates.marks = Math.max(1, Math.min(50, Number(updates.marks)));
+  const question = await Question.findByIdAndUpdate(req.params.questionId, { $set: updates }, { new: true, runValidators: true });
+  if (!question) return res.status(404).json({ error: 'Question not found' });
+  return res.json({ success: true, question });
+});
+
+router.get('/questions/:questionId/answer-quality', async (req: Request, res: Response): Promise<any> => {
+  if (!mongoose.isValidObjectId(req.params.questionId)) return res.status(400).json({ error: 'Invalid question id' });
+  const [question, r2AnswerCount] = await Promise.all([
+    Question.findById(req.params.questionId).select('+answerQualityFlags _id answerQualityFlags').lean(),
+    Answer.countDocuments({ questionId: req.params.questionId, 'contentStorage.provider': 'r2' }),
+  ]);
+  if (!question) return res.status(404).json({ error: 'Question not found' });
+  return res.json({ success: true, answerQualityFlags: question.answerQualityFlags || [], r2AnswerCount });
+});
+
+router.put('/questions/:questionId/related', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const { questionId } = req.params;
+    if (!mongoose.isValidObjectId(questionId)) return res.status(400).json({ error: 'Invalid question id' });
+    const requestedIds = Array.isArray(req.body.relatedQuestionIds) ? req.body.relatedQuestionIds : [];
+    if (requestedIds.length > 50) return res.status(400).json({ error: 'A question group cannot contain more than 50 related questions' });
+    const normalizedIds = [...new Set(requestedIds.map(String))].filter((id) => mongoose.isValidObjectId(id) && id !== questionId);
+    const current = await Question.findById(questionId).select('_id relatedQuestionIds').lean();
+    if (!current) return res.status(404).json({ error: 'Question not found' });
+    const oldGroup = [...new Set([questionId, ...(current.relatedQuestionIds || []).map(String)])];
+    const newGroup = [...new Set([questionId, ...normalizedIds])];
+    const found = await Question.countDocuments({ _id: { $in: newGroup } });
+    if (found !== newGroup.length) return res.status(404).json({ error: 'One or more related questions were not found' });
+
+    // Reconcile the complete group so add/remove operations stay reciprocal.
+    await Question.updateMany(
+      { _id: { $in: oldGroup } },
+      { $pull: { relatedQuestionIds: { $in: oldGroup } } },
+    );
+    await Promise.all(newGroup.map((memberId) => Question.updateOne(
+      { _id: memberId },
+      { $addToSet: { relatedQuestionIds: { $each: newGroup.filter((id) => id !== memberId) } } },
+    )));
+
+    const questions = await Question.find({ _id: { $in: newGroup } })
+      .select('_id questionNumber questionText questionTextGu marks subject paperId relatedQuestionIds')
+      .lean();
+    return res.json({ success: true, question: questions.find((item) => String(item._id) === questionId), relatedQuestions: questions.filter((item) => String(item._id) !== questionId) });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
 });
 
 function textFrom(record: Record<string, unknown>, keys: string[]): string | undefined {
@@ -416,6 +471,85 @@ router.get('/overview', async (_req: Request, res: Response) => {
       },
       recentActivity,
     });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+/**
+ * Questions with at least one answer body stored in R2.
+ * This is intentionally admin-only and returns metadata only; R2 object keys
+ * and answer bodies are not exposed in the dashboard list.
+ */
+router.get('/r2/questions', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit || 100)));
+    const questions = await Answer.aggregate([
+      { $match: { 'contentStorage.provider': 'r2', questionId: { $exists: true, $ne: null } } },
+      {
+        $group: {
+          _id: '$questionId',
+          answerCount: { $sum: 1 },
+          languages: { $addToSet: '$language' },
+          targetMarks: { $addToSet: '$targetMarks' },
+          latestStoredAt: { $max: '$contentStorage.storedAt' },
+        },
+      },
+      { $sort: { latestStoredAt: -1, _id: 1 } },
+      { $limit: limit },
+      {
+        $lookup: {
+          from: 'questions',
+          localField: '_id',
+          foreignField: '_id',
+          as: 'question',
+        },
+      },
+      { $unwind: '$question' },
+      {
+        $project: {
+          _id: '$question._id',
+          questionNumber: '$question.questionNumber',
+          questionText: '$question.questionText',
+          questionTextGu: '$question.questionTextGu',
+          subject: '$question.subject',
+          semester: '$question.semester',
+          marks: '$question.marks',
+          paperId: '$question.paperId',
+          answerCount: 1,
+          languages: 1,
+          targetMarks: 1,
+          latestStoredAt: 1,
+        },
+      },
+    ]);
+
+    return res.json({ questions, count: questions.length, limit });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+/**
+ * Semester 1 answer-quality audit results. This field is intentionally
+ * selected only inside the admin router because Question.answerQualityFlags
+ * is hidden from normal/public queries.
+ */
+router.get('/answer-quality/questions', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const skip = Math.max(0, Number(req.query.skip || 0));
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit || 100)));
+    const papers = await Paper.find({ semester: 1, fileName: { $not: /^semester1-syllabus-working-blueprint/ } }).select('_id').lean();
+    const query = {
+      semester: 1,
+      paperId: { $in: papers.map((paper) => paper._id) },
+      answerQualityFlags: { $exists: true, $ne: [] },
+    };
+    const [questions, total] = await Promise.all([
+      Question.find(query).select('+answerQualityFlags _id paperId subject questionNumber questionText marks').sort({ subject: 1, questionNumber: 1 }).skip(skip).limit(limit).lean(),
+      Question.countDocuments(query),
+    ]);
+    return res.json({ questions, total, skip, limit });
   } catch (error) {
     return res.status(500).json({ error: (error as Error).message });
   }
@@ -926,14 +1060,22 @@ router.post('/formatted-answers', async (req: Request, res: Response) => {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
+    const targetMarks = Number(marks || 25) >= 20 ? 25 : Number(marks || 15);
+    const contentStorage = isR2AnswerStorageEnabled()
+      ? await putAnswerContent(answerContentKey(String(question._id), language, 'long', targetMarks), { text: plainText, formattedContent: normalizedBlocks })
+      : undefined;
     const answer = await Answer.findOneAndUpdate(
       { questionId: question._id, type: 'long', language },
       {
         $set: {
-          paperId: paper._id, text: plainText, formattedContent: normalizedBlocks, wordCount: plainText.split(/\s+/).filter(Boolean).length,
+          paperId: paper._id,
+          ...(contentStorage ? { contentStorage } : { text: plainText, formattedContent: normalizedBlocks }),
+          wordCount: plainText.split(/\s+/).filter(Boolean).length,
+          targetMarks,
           generatedBy: 'manual', qualityScore: 10, verified: true, difficulty: 'medium', keyPoints: [], studyTips: [],
           sources: [{ type: 'article', title: `Manual ${language} answer entry`, year: Number(year) }],
         },
+        ...(contentStorage ? { $unset: { text: 1, formattedContent: 1 } } : {}),
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );

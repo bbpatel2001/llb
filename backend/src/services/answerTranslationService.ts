@@ -1,6 +1,7 @@
 import { AnswerLanguage } from '../config/languages';
 import { Answer } from '../models/Answer';
 import { verifyTranslation } from './answerTranslationVerificationService';
+import { answerContentKey, hydrateAnswerContent, isR2AnswerStorageEnabled, putAnswerContent } from './answerContentStorage';
 
 const names: Record<AnswerLanguage, string> = { en: 'English', gu: 'Gujarati', mr: 'Marathi', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', or: 'Odia', kn: 'Kannada' };
 
@@ -22,11 +23,37 @@ export async function generateTranslation(sourceText: string, language: AnswerLa
 }
 
 export async function translateAndSaveAnswer(source: any, language: AnswerLanguage) {
-  const text = await generateTranslation(source.text, language, source.targetMarks || 25);
-  const check = verifyTranslation(source.text, text, source.targetMarks || 25, language);
+  const hydratedSource = await hydrateAnswerContent(source.toObject ? source.toObject() : source);
+  const targetMarks = source.targetMarks || 25;
+  const text = await generateTranslation(hydratedSource.text, language, targetMarks);
+  const check = verifyTranslation(hydratedSource.text, text, targetMarks, language);
+  const contentStorage = isR2AnswerStorageEnabled()
+    ? await putAnswerContent(answerContentKey(String(source.questionId), language, source.type, targetMarks), { text })
+    : undefined;
   const answer = await Answer.findOneAndUpdate(
     { questionId: source.questionId, type: source.type, targetMarks: source.targetMarks, language },
-    { $set: { paperId: source.paperId, text, wordCount: check.wordCount, sourceAnswerId: source._id, sourceLanguage: source.language || 'en', sourceVersion: source.sourceVersion || 1, translationStatus: 'ai_draft', generatedBy: 'ai', verified: false, reviewStatus: 'review_required', reviewNotes: JSON.stringify(check), qualityScore: check.passed ? 7 : 0, difficulty: source.difficulty, keyPoints: source.keyPoints, studyTips: source.studyTips, sources: source.sources } },
+    {
+      $set: {
+        paperId: source.paperId,
+        ...(contentStorage ? { contentStorage } : { text }),
+        wordCount: check.wordCount,
+        targetMarks,
+        sourceAnswerId: source._id,
+        sourceLanguage: source.language || 'en',
+        sourceVersion: source.sourceVersion || 1,
+        translationStatus: 'ai_draft',
+        generatedBy: 'ai',
+        verified: false,
+        reviewStatus: 'review_required',
+        reviewNotes: JSON.stringify(check),
+        qualityScore: check.passed ? 7 : 0,
+        difficulty: source.difficulty,
+        keyPoints: source.keyPoints,
+        studyTips: source.studyTips,
+        sources: source.sources,
+      },
+      ...(contentStorage ? { $unset: { text: 1, formattedContent: 1 } } : {}),
+    },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
   return { answer, check };

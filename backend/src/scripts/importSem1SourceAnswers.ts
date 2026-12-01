@@ -6,6 +6,8 @@ import dotenv from 'dotenv';
 import { connectDB } from '../config/database';
 import { Answer } from '../models/Answer';
 import { Question } from '../models/Question';
+import { Paper } from '../models/Paper';
+import { answerContentKey, isR2AnswerStorageEnabled, putAnswerContent } from '../services/answerContentStorage';
 
 dotenv.config();
 
@@ -77,6 +79,20 @@ function topicPatternFor(fileName: string): RegExp | undefined {
 
 function preferredQuestionPatternFor(fileName: string): RegExp | undefined {
   if (/All_Torts_Are_Wrongs/i.test(fileName)) return /All Torts are wrongs/i;
+  if (/Part10_.*Specific_Relief/i.test(fileName)) return /Discuss kinds of Specific Relief/i;
+  if (/Part11_.*Indemnity/i.test(fileName)) return /Define Contract of Indemnity and explain its essential elements/i;
+  if (/Part14_.*Law_Journals/i.test(fileName)) return /importance of law journals in the legal profession/i;
+  if (/Part15_.*Legal_Software/i.test(fileName)) return /facilities provided by legal software|importance of legal software/i;
+  if (/Part16_.*Analytical_Critical/i.test(fileName)) return /analytical and critical articles|articles published in law journals/i;
+  if (/Part19_.*Consumer_Forum/i.test(fileName)) return /Consumer Protection Forum|Consumer Dispute.*various types/i;
+  if (/Part1_.*Criminal_Law1/i.test(fileName)) return /Criminal Misappropriation|Criminal Trespass/i;
+  if (/Part3_.*Criminal_Law2/i.test(fileName)) return /public peace|Unlawful Assembly|rioting and affray|Criminal Conspiracy/i;
+  if (/Part5_.*Simon_Nehru/i.test(fileName)) return /Write the extract of Simon Commission report|substance of the Simon Commission/i;
+  if (/Part6_.*Round_Table/i.test(fileName)) return /importance and outcomes of the Round Table Conferences/i;
+  if (/Part7_.*Cabinet_Mission/i.test(fileName)) return /main aims and objectives of the Cabinet Mission|Cabinet Mission.*Mountbatten Plan/i;
+  if (/Part8_.*Essential_Elements/i.test(fileName)) return /Define contract and discuss the essential elements of contract/i;
+  if (/Part9_.*Quasi_Contract/i.test(fileName)) return /2 \(OR\).*Quasi-contract.*illustrations/i;
+  if (/Part19_.*Consumer_Forum/i.test(fileName)) return /Consumer Protection Forum.*Liability of Doctor/i;
   return undefined;
 }
 
@@ -188,11 +204,47 @@ function tokens(value: string): string[] {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(/\s+/).filter((t) => t.length > 3);
 }
 
+function unicodeTokens(value: string): string[] {
+  return value
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length > 2);
+}
+
+function normalizedComparable(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sourceQuestionText(record: SourceRecord): string {
+  // Assignment files place the Gujarati question immediately after the
+  // "પ્રશ્ન" heading. Keep only the opening lines so answer prose does not
+  // dilute the question match.
+  return record.text.split('\n').slice(0, 8).join(' ');
+}
+
 function scoreQuestion(record: SourceRecord, question: any): number {
   const sourceTokens = new Set(tokens(`${record.fileName} ${record.title} ${record.text.slice(0, 2500)}`));
   const questionTokens = new Set(tokens(question.questionText || ''));
   let score = 0;
   for (const token of sourceTokens) if (questionTokens.has(token)) score += 1;
+
+  const sourceGujarati = unicodeTokens(sourceQuestionText(record));
+  const questionGujarati = unicodeTokens(String(question.questionTextGu || ''));
+  // Some syllabus rows contain only "પ્રશ્ન – N" in questionTextGu. Those
+  // are not useful for matching and must not create a false positive.
+  if (sourceGujarati.length > 0 && questionGujarati.length >= 4) {
+    const sourceSet = new Set(sourceGujarati);
+    const sharedGujarati = questionGujarati.filter((token) => sourceSet.has(token));
+    score += Math.min(sharedGujarati.length * 2, 14);
+    if (sharedGujarati.length >= 3) score += 5;
+  }
   if (subjectPatterns[record.subject].test(question.subject || '')) score += 5;
   if (record.questionNumber && String(question.questionNumber) === record.questionNumber) score += 2;
   return score;
@@ -200,6 +252,58 @@ function scoreQuestion(record: SourceRecord, question: any): number {
 
 function normalizedQuestionText(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function assignmentQuestionParts(record: SourceRecord): { english: string; gujarati: string } {
+  const openingLines = record.text.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 16);
+  const english = openingLines.find((line) =>
+    line.length > 20 && /[A-Za-z]/.test(line) && /^(Explain|Discuss|Define|What|Write|State|Describe|How|Classify|Critically|Comment|Can|Why|Apply|Examine)/i.test(line)
+  ) || record.fileName.replace(/\.docx$/i, '').replace(/[_-]+/g, ' ');
+  const gujarati = openingLines.find((line) =>
+    line.length > 25 && /[\u0A80-\u0AFF]/.test(line) &&
+    !/^પ્રશ્ન\s*[-–—:]?\s*[0-9A-Za-z() -]+$/i.test(line) &&
+    !/વિદ્યાર્થીનું નામ|અસાઇનમેન્ટ|સેમેસ્ટર|વિષય:/i.test(line) &&
+    /સમજાવો|ચર્ચા|વ્યાખ્યા|શું|લખો|જણાવો|વિશે|મહત્ત્વ|તત્ત્વો|યોજના|જોગવાઈ/i.test(line)
+  ) || extractGujaratiQuestion(record.text) || english;
+  return { english, gujarati };
+}
+
+async function createMissingQuestion(record: SourceRecord): Promise<any> {
+  const subjectPattern: Record<SubjectKey, RegExp> = {
+    criminal: /Criminal Law II|Criminal Law I/i,
+    constitutional: /Constitutional History/i,
+    contract: /Law of Contract and Specific Relief/i,
+    torts: /Torts Including Motor Vehicle/i,
+    general: /Use of Law Journal and Legal Software/i,
+  };
+  const paper = await Paper.findOne({ semester: 1, university: 'GU', subject: subjectPattern[record.subject] }).sort({ year: -1, createdAt: -1 });
+  if (!paper) throw new Error(`No semester-1 paper found for subject ${record.subject}`);
+  const parts = assignmentQuestionParts(record);
+  const sourceFingerprint = `assignment-question:${record.fileName}`;
+  const existing = await Question.findOne({ $or: [{ sourceFingerprint }, { questionTextGu: parts.gujarati }] });
+  if (existing) return existing;
+  const part = record.fileName.match(/Assignment_Part(\d+)/i)?.[1] || 'X';
+  const question = await Question.create({
+    paperId: paper._id,
+    semester: 1,
+    subject: paper.subject,
+    questionNumber: `ASSIGNMENT-${part}`,
+    type: 'LONG',
+    marks: 25,
+    questionText: parts.english,
+    questionTextGu: parts.gujarati,
+    difficulty: 'HARD',
+    tags: ['SEM1_ASSIGNMENT', 'GUJARATI', record.subject],
+    source: { fileName: record.fileName, year: 2026, university: 'GU' },
+    extractionQuality: 85,
+    sourceFingerprint,
+    rawText: `${parts.english}\n${parts.gujarati}`,
+    validationIssues: ['created-from-assignment-source', 'requires-editorial-review'],
+    topicRefs: [],
+    reviewStatus: 'review_required',
+  });
+  console.log(`CREATED QUESTION ${record.fileName} -> ${question._id}`);
+  return question;
 }
 
 async function main(): Promise<void> {
@@ -234,10 +338,32 @@ async function main(): Promise<void> {
         .sort((a, b) => b.score - a.score);
       const best = candidates[0];
       const next = candidates[1];
-      const sameQuestion = Boolean(best && next && normalizedQuestionText(best.q.questionText) === normalizedQuestionText(next.q.questionText));
+      const sameQuestion = Boolean(best && next && (
+        normalizedQuestionText(best.q.questionText) === normalizedQuestionText(next.q.questionText) ||
+        (best.q.questionTextGu && next.q.questionTextGu && normalizedComparable(best.q.questionTextGu) === normalizedComparable(next.q.questionTextGu))
+      ));
       const minimumScore = 5;
       const ambiguous = !best || best.score < minimumScore || (next && best.score - next.score < 2 && !sameQuestion);
-      if (ambiguous && !includeAmbiguous) {
+      const resolvedByPreferredPattern = Boolean(best && preferredCandidates.length > 0);
+      if (ambiguous && !includeAmbiguous && !resolvedByPreferredPattern) {
+        if (!dryRun && preferredCandidates.length === 0) {
+          const createdQuestion = await createMissingQuestion(record);
+          const answerText = record.language === 'gu' ? cleanGujaratiAnswer(record.text) : record.text;
+          const targetMarks = Number(createdQuestion.marks) >= 20 ? 25 : Number(createdQuestion.marks) || 15;
+          const contentStorage = isR2AnswerStorageEnabled()
+            ? await putAnswerContent(answerContentKey(String(createdQuestion._id), record.language, 'long', targetMarks), {
+              text: answerText,
+              formattedContent: record.blocks,
+            })
+            : undefined;
+          await Answer.findOneAndUpdate(
+            { questionId: createdQuestion._id, type: 'long', language: record.language },
+            { $set: { questionId: createdQuestion._id, paperId: createdQuestion.paperId, type: 'long', targetMarks, language: record.language, contentStorage, text: undefined, formattedContent: undefined, generatedBy: 'manual', reviewStatus: 'review_required', sources: [{ type: 'assignment', title: record.fileName }] }, $unset: { text: 1, formattedContent: 1 } },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+          );
+          inserted += 1;
+          continue;
+        }
         console.warn(`AMBIGUOUS: ${record.fileName} [${record.language}] best=${best?.score ?? 0} next=${next?.score ?? 0}`);
         skipped += 1;
         continue;
@@ -248,7 +374,7 @@ async function main(): Promise<void> {
           ? topicCandidates.map((q) => ({ q, score: scoreQuestion(record, q) }))
           : candidates;
       const targets = ambiguous
-        ? targetPool.filter((candidate) => best && candidate.score >= best.score - 1).slice(0, 10)
+        ? (resolvedByPreferredPattern ? (best ? [best] : []) : targetPool.filter((candidate) => best && candidate.score >= best.score - 1).slice(0, 10))
         : candidates.filter((candidate) => candidate.score === best.score || normalizedQuestionText(candidate.q.questionText) === normalizedQuestionText(best.q.questionText));
       if (targets.length === 0) {
         console.warn(`AMBIGUOUS: ${record.fileName} [${record.language}] no usable candidate`);
@@ -258,10 +384,17 @@ async function main(): Promise<void> {
       for (const target of targets) {
         const key = { questionId: target.q._id, type: 'long', language: record.language };
         const answerText = record.language === 'gu' ? cleanGujaratiAnswer(record.text) : record.text;
+        const targetMarks = Number(target.q.marks) >= 20 ? 25 : Number(target.q.marks) || 15;
+        const contentStorage = isR2AnswerStorageEnabled() && !dryRun
+          ? await putAnswerContent(answerContentKey(String(target.q._id), record.language, 'long', targetMarks), {
+            text: answerText,
+            formattedContent: record.blocks,
+          })
+          : undefined;
         const payload = {
         paperId: target.q.paperId,
-        text: answerText,
-        formattedContent: record.blocks,
+        ...(contentStorage ? { contentStorage } : { text: answerText, formattedContent: record.blocks }),
+        targetMarks,
         wordCount: answerText.split(/\s+/).filter(Boolean).length,
         keyPoints: [record.title],
         studyTips: ['Use the section headings as an examination answer outline.', 'State the governing legal provision and connect it to the examples.', 'End with a conclusion that answers the exact question.'],
@@ -279,7 +412,11 @@ async function main(): Promise<void> {
           await Question.updateOne({ _id: target.q._id }, { $set: { reviewStatus: 'review_required' } });
         }
         const existing = await Answer.findOne(key).select('_id').lean();
-        if (!dryRun) await Answer.updateOne(key, { $set: payload }, { upsert: true });
+        if (!dryRun) {
+          const update: Record<string, any> = { $set: payload };
+          if (contentStorage) update.$unset = { text: 1, formattedContent: 1 };
+          await Answer.updateOne(key, update, { upsert: true });
+        }
         if (existing) enhanced += 1; else inserted += 1;
         console.log(`${dryRun ? 'MATCH' : (existing ? 'ENHANCED' : 'INSERTED')} ${ambiguous ? '[Review Required] ' : ''}${record.fileName} [${record.language}] -> ${target.q._id} score=${target.score}`);
       }

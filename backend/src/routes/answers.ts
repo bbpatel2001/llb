@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { Question } from '../models/Question';
 import AnswerGenerationService from '../services/answerGenerationService';
 import AnswerGuidanceService from '../services/answerGuidanceService';
+import { hydrateAnswerContent, putAnswerContent } from '../services/answerContentStorage';
 import { getAnswerLanguage } from '../config/languages';
 import { authenticate, requireRole } from '../middleware/auth';
 
@@ -161,9 +162,10 @@ router.get('/paper/:paperId', async (req: Request, res: Response): Promise<any> 
       Answer.countDocuments(query),
     ]);
 
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
     return res.json({
       success: true,
-      answers,
+      answers: hydratedAnswers,
       total,
       page: Math.floor(offset / pageSize) + 1,
     });
@@ -184,16 +186,31 @@ router.get('/:questionId([0-9a-fA-F]{24})', async (req: Request, res: Response):
       ? { $or: [{ language: 'en' }, { language: { $exists: false } }] }
       : { language };
     const question = await Question.findById(questionId);
+    const answerQuestionIds = [questionId, ...((question?.relatedQuestionIds || []).map((id) => String(id)))];
     const visibilityQuery = { $or: [{ translationStatus: { $in: ['source', 'approved', 'published'] } }, { translationStatus: { $exists: false } }] };
-    let answers = await Answer.find({ questionId, ...languageQuery, $and: [visibilityQuery] }).sort({ type: 1 });
+    // Confirmed equivalent exam questions share one answer group. Read the
+    // answer metadata from every member so a stored/R2 answer is available
+    // regardless of which exam-year wording the learner opens.
+    let answers = await Answer.find({ questionId: { $in: answerQuestionIds }, ...languageQuery, $and: [visibilityQuery] }).sort({ type: 1 });
     let languageFallback = false;
     if (language === 'gu' && answers.length === 0) {
       answers = await Answer.find({
-        questionId,
+        questionId: { $in: answerQuestionIds },
         $or: [{ language: 'en' }, { language: { $exists: false } }],
       }).sort({ type: 1 });
       languageFallback = answers.length > 0;
     }
+    // Answer bodies may live in R2 while metadata remains in MongoDB. Hydrate
+    // before ranking so formatted answers remain preferred in the UI.
+    answers = await Promise.all(answers.map(async (answer: any) => {
+      const hydrated = await hydrateAnswerContent(answer.toObject());
+      if (hydrated.text !== answer.text) {
+        answer.text = hydrated.text;
+        answer.formattedContent = hydrated.formattedContent;
+      }
+      return answer;
+    }));
+
     // An imported paper can label a written explanatory prompt as MCQ. Once a
     // real written answer exists, hide the placeholder MCQ review record.
     const hasWrittenAnswer = answers.some((answer: any) =>
@@ -289,7 +306,7 @@ router.get('/:questionId/:type', async (req: Request, res: Response): Promise<an
       return res.status(404).json({ error: 'Answer not found' });
     }
 
-    return res.json({ success: true, answer });
+    return res.json({ success: true, answer: await hydrateAnswerContent(answer.toObject()) });
   } catch (error) {
     return res.status(500).json({ error: (error as Error).message });
   }
@@ -474,7 +491,19 @@ router.post('/:answerId/ratings', authenticate, async (req: Request, res: Respon
 router.patch('/:answerId', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
-    const updates = req.body;
+    const existing = await Answer.findById(answerId);
+    if (!existing) return res.status(404).json({ error: 'Answer not found' });
+    const allowed = ['text', 'formattedContent', 'keyPoints', 'studyTips', 'targetMarks', 'language', 'reviewStatus', 'reviewNotes', 'legalStatus', 'legalReviewNote', 'verified', 'qualityScore'];
+    const updates: Record<string, unknown> = Object.fromEntries(Object.entries(req.body || {}).filter(([key]) => allowed.includes(key)));
+    if (typeof updates.text === 'string') updates.wordCount = updates.text.trim().split(/\s+/).filter(Boolean).length;
+    if (existing.contentStorage?.provider === 'r2' && (typeof updates.text === 'string' || updates.formattedContent !== undefined)) {
+      const hydrated = await hydrateAnswerContent(existing.toObject());
+      updates.contentStorage = await putAnswerContent(existing.contentStorage.key, {
+        text: typeof updates.text === 'string' ? updates.text : hydrated.text || '',
+        formattedContent: updates.formattedContent ?? existing.formattedContent,
+      });
+      updates.text = '';
+    }
 
     const answer = await Answer.findByIdAndUpdate(answerId, updates, {
       new: true,

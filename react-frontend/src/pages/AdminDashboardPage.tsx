@@ -58,6 +58,28 @@ interface AdminOverview {
   recentActivity: AdminActivity[];
 }
 
+interface R2Question {
+  _id: string;
+  questionNumber?: string;
+  questionText: string;
+  subject?: string;
+  semester?: number;
+  marks?: number;
+  answerCount: number;
+  languages: string[];
+  targetMarks: number[];
+  latestStoredAt?: string;
+}
+
+interface AnswerQualityQuestion {
+  _id: string;
+  questionNumber?: string;
+  questionText: string;
+  subject?: string;
+  marks?: number;
+  answerQualityFlags: string[];
+}
+
 type MetricTone = 'blue' | 'violet' | 'emerald' | 'amber' | 'slate' | 'rose';
 
 const numberFormatter = new Intl.NumberFormat('en-IN');
@@ -118,6 +140,9 @@ function QuickAction({ to, icon: Icon, title, description, tone }: { to: string;
 export function AdminDashboardPage() {
   const { user } = useAuth();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [r2Questions, setR2Questions] = useState<R2Question[]>([]);
+  const [qualityQuestions, setQualityQuestions] = useState<AnswerQualityQuestion[]>([]);
+  const [qualityTotal, setQualityTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,8 +156,15 @@ export function AdminDashboardPage() {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setError(null);
-      const response = await adminDashboardApi.getOverview();
-      setOverview(response.data);
+      const [overviewResponse, r2Response, qualityResponse] = await Promise.all([
+        adminDashboardApi.getOverview(),
+        adminDashboardApi.getR2Questions(),
+        adminDashboardApi.getAnswerQualityQuestions(),
+      ]);
+      setOverview(overviewResponse.data);
+      setR2Questions(r2Response.data.questions || []);
+      setQualityQuestions(qualityResponse.data.questions || []);
+      setQualityTotal(qualityResponse.data.total || 0);
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
@@ -203,6 +235,49 @@ export function AdminDashboardPage() {
           <section className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"><div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold text-gray-950">Content inventory</h2><p className="mt-1 text-sm text-gray-500">A quick view of the knowledge base.</p></div><Layers3 className="h-5 w-5 text-emerald-600" aria-hidden="true" /></div><div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">{[[ 'Answers', overview.content.answers.total ], [ 'Case laws', overview.content.cases ], [ 'Timelines', overview.content.timelines ], [ 'Published syllabi', count(overview.content.syllabi, 'published') ], [ 'Draft syllabi', count(overview.content.syllabi, 'draft') ], [ 'Admin users', count(overview.users.byRole, 'admin') ]].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-gray-100 bg-gray-50/70 p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-xl font-bold text-gray-900">{formatNumber(Number(value))}</p></div>)}</div><div className="mt-6"><p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">Question types</p><div className="space-y-3">{Object.entries(overview.content.questions.byType).slice(0, 5).map(([type, value]) => <div key={type}><div className="mb-1 flex justify-between text-xs"><span className="text-gray-600">{labelize(type)}</span><span className="font-medium text-gray-800">{formatNumber(value)}</span></div><ProgressBar value={value} total={overview.content.questions.total} color="bg-emerald-500" /></div>)}</div></div></div>
             <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"><div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold text-gray-950">Answer quality</h2><p className="mt-1 text-sm text-gray-500">Verification progress across generated answers.</p></div><ShieldCheck className="h-5 w-5 text-blue-600" aria-hidden="true" /></div><div className="mt-6 flex items-center gap-5"><div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-8 border-blue-100 bg-blue-50"><span className="text-xl font-bold text-blue-700">{overview.content.answers.total > 0 ? `${Math.round((overview.content.answers.verified / overview.content.answers.total) * 100)}%` : '—'}</span></div><div><p className="text-sm font-semibold text-gray-900">{formatNumber(overview.content.answers.verified)} verified answers</p><p className="mt-1 text-sm text-gray-500">out of {formatNumber(overview.content.answers.total)} total answers</p><div className="mt-3 w-48"><ProgressBar value={overview.content.answers.verified} total={overview.content.answers.total} color="bg-blue-600" /></div></div></div><div className="mt-6 grid grid-cols-2 gap-3"><div className="rounded-xl bg-blue-50 p-4"><p className="text-xs text-blue-700">Average quality score</p><p className="mt-1 text-2xl font-bold text-blue-950">{overview.content.answers.averageQualityScore === null ? '—' : `${overview.content.answers.averageQualityScore}/10`}</p></div><div className="rounded-xl bg-gray-50 p-4"><p className="text-xs text-gray-500">Active accounts</p><p className="mt-1 text-2xl font-bold text-gray-900">{formatNumber(overview.users.active)}</p></div></div></div>
+          </section>
+
+          <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-gray-950">R2-migrated questions</h2>
+                <p className="mt-1 text-sm text-gray-500">Questions with one or more answer bodies already stored in Cloudflare R2.</p>
+              </div>
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">{formatNumber(r2Questions.length)} shown</span>
+            </div>
+            {r2Questions.length === 0 ? (
+              <p className="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">No migrated questions found.</p>
+            ) : (
+              <div className="mt-5 overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-400">
+                    <tr><th className="pb-3 pr-4">Question</th><th className="pb-3 pr-4">Subject</th><th className="pb-3 pr-4">Stored answers</th><th className="pb-3">Languages</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {r2Questions.map((question) => (
+                      <tr key={question._id}>
+                        <td className="max-w-xl py-3 pr-4"><div className="flex items-start gap-2"><span className="shrink-0 rounded bg-blue-100 px-1.5 py-0.5 text-xs font-bold text-blue-800">R2</span><div><p className="font-medium text-gray-900">{question.questionNumber ? `Q${question.questionNumber} · ` : ''}{question.questionText}</p><p className="mt-1 text-xs text-gray-400">{question._id}</p></div></div></td>
+                        <td className="whitespace-nowrap py-3 pr-4 text-gray-600">{question.subject || '—'}{question.semester ? ` · Sem ${question.semester}` : ''}</td>
+                        <td className="whitespace-nowrap py-3 pr-4 font-semibold text-gray-800">{question.answerCount}</td>
+                        <td className="whitespace-nowrap py-3 text-gray-600">{question.languages.filter(Boolean).join(', ') || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/40 p-6 shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-gray-950">Answer quality labels</h2>
+                <p className="mt-1 text-sm text-gray-600">Admin-only audit labels for missing or incorrectly sized Semester 1 exam answers.</p>
+              </div>
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-800">{formatNumber(qualityTotal)} flagged</span>
+            </div>
+            {qualityQuestions.length > 0 && <div className="mt-5 overflow-x-auto rounded-xl border border-amber-200 bg-white"><table className="min-w-full text-left text-sm"><thead className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-400"><tr><th className="p-3">Question</th><th className="p-3">Subject</th><th className="p-3">Labels</th></tr></thead><tbody className="divide-y divide-gray-100">{qualityQuestions.map((question) => <tr key={question._id}><td className="max-w-xl p-3"><p className="font-medium text-gray-900">{question.questionNumber ? `Q${question.questionNumber} · ` : ''}{question.questionText}</p><p className="mt-1 text-xs text-gray-400">{question.marks || '—'} marks</p></td><td className="whitespace-nowrap p-3 text-gray-600">{question.subject || '—'}</td><td className="p-3"><div className="flex max-w-md flex-wrap gap-1.5">{question.answerQualityFlags.map((flag) => <span key={flag} className="rounded bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-900">{flag}</span>)}</div></td></tr>)}</tbody></table></div>}
+            {qualityTotal > qualityQuestions.length && <p className="mt-3 text-xs text-amber-800">Showing the first {qualityQuestions.length} flagged questions.</p>}
           </section>
 
           <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-gray-950">Recent admin activity</h2><p className="mt-1 text-sm text-gray-500">The latest publication, review, and mapping events.</p></div><Link to="/admin/audit" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:text-primary-900">View full audit log <ArrowRight className="h-4 w-4" /></Link></div>{overview.recentActivity.length === 0 ? <p className="mt-6 rounded-xl bg-gray-50 p-5 text-sm text-gray-500">No administrative events have been recorded yet.</p> : <div className="mt-5 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-400"><tr><th className="pb-3 pr-4">Event</th><th className="pb-3 pr-4">Actor</th><th className="pb-3 pr-4">Resource</th><th className="pb-3">Time</th></tr></thead><tbody className="divide-y divide-gray-100">{overview.recentActivity.map((activity) => { const actor = typeof activity.actorId === 'object' ? activity.actorId?.name || activity.actorId?.email : 'Administrator'; return <tr key={activity._id}><td className="py-3 pr-4"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${activity.result === 'success' ? 'bg-emerald-500' : 'bg-rose-500'}`} /><span className="font-medium text-gray-800">{labelize(activity.action)}</span></div></td><td className="py-3 pr-4 text-gray-500">{actor}</td><td className="py-3 pr-4 text-gray-500">{labelize(activity.resourceType)}{activity.resourceId ? ` · ${activity.resourceId.slice(0, 10)}…` : ''}</td><td className="whitespace-nowrap py-3 text-gray-400">{new Date(activity.createdAt).toLocaleString()}</td></tr>; })}</tbody></table></div>}</section>

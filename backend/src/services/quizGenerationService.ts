@@ -1,5 +1,5 @@
 import { Quiz, QuizAttempt, IQuiz } from '../models/Quiz';
-import { Question, IQuestion } from '../models/Question';
+import { Question, IQuestion, relatedQuestionGroupKey } from '../models/Question';
 import { Flashcard } from '../models/Flashcard';
 
 /**
@@ -34,14 +34,15 @@ export class QuizGenerationService {
         throw new Error('No questions found with provided IDs');
       }
 
-      const quizQuestions = questions.map((q, idx) => ({
+      const uniqueQuestions = questions.filter((question, index, list) => list.findIndex((candidate) => relatedQuestionGroupKey(candidate) === relatedQuestionGroupKey(question)) === index);
+      const quizQuestions = uniqueQuestions.map((q, idx) => ({
         questionId: q._id as any,
         marks: q.marks || 10,
         order: idx + 1,
       }));
 
       const totalMarks = quizQuestions.reduce((sum, q) => sum + q.marks, 0);
-      const duration = data.duration || Math.max(5, Math.ceil((questions.length * 1.5) / 60));
+      const duration = data.duration || Math.max(5, Math.ceil((uniqueQuestions.length * 1.5) / 60));
 
       const quiz = new Quiz({
         title: data.title,
@@ -92,6 +93,7 @@ export class QuizGenerationService {
 
       const difficulties = difficultyMap[data.difficulty];
       const selectedQuestions: IQuestion[] = [];
+      const selectedGroups = new Set<string>();
       let currentMarks = 0;
       const targetMarks = data.targetMarks || 100;
 
@@ -99,15 +101,17 @@ export class QuizGenerationService {
       for (let i = 0; i < data.totalQuestions; i++) {
         const difficulty = difficulties[i % difficulties.length];
 
-        const question = await Question.findOne({
+        const candidates = await Question.find({
           subject: data.subject,
           semester: data.semester,
           difficulty,
           marks: { $lte: targetMarks - currentMarks },
-        });
+        }).sort({ questionNumber: 1 }).limit(100);
+        const question = candidates.find((candidate) => !selectedGroups.has(relatedQuestionGroupKey(candidate)));
 
         if (question) {
           selectedQuestions.push(question);
+          selectedGroups.add(relatedQuestionGroupKey(question));
           currentMarks += question.marks || 10;
         }
 
@@ -147,11 +151,18 @@ export class QuizGenerationService {
     isPaid?: boolean;
   }): Promise<IQuiz> {
     try {
-      const mcqQuestions = await Question.find({
+      const mcqCandidates = await Question.find({
         subject: data.subject,
         semester: data.semester,
         type: 'MCQ',
-      }).limit(data.questionCount);
+      }).limit(Math.max(data.questionCount * 5, 100));
+      const seenGroups = new Set<string>();
+      const mcqQuestions = mcqCandidates.filter((question) => {
+        const key = relatedQuestionGroupKey(question);
+        if (seenGroups.has(key)) return false;
+        seenGroups.add(key);
+        return true;
+      }).slice(0, data.questionCount);
 
       if (mcqQuestions.length === 0) {
         throw new Error('No MCQ questions found for this subject');

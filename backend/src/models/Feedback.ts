@@ -5,6 +5,7 @@ export interface IFeedback extends Document {
   email: string;
   category: 'general' | 'bug' | 'content' | 'suggestion' | 'account';
   message: string;
+  questionId?: mongoose.Types.ObjectId;
   userId?: mongoose.Types.ObjectId;
   status: 'new' | 'reviewed' | 'resolved';
   createdAt: Date;
@@ -16,6 +17,7 @@ const FeedbackSchema = new Schema<IFeedback>({
   email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
   category: { type: String, enum: ['general', 'bug', 'content', 'suggestion', 'account'], default: 'general', index: true },
   message: { type: String, required: true, trim: true, maxlength: 5000 },
+  questionId: { type: Schema.Types.ObjectId, ref: 'Question', index: true },
   userId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
   status: { type: String, enum: ['new', 'reviewed', 'resolved'], default: 'new', index: true },
 }, { timestamps: true });

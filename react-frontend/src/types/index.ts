@@ -47,6 +47,7 @@ export interface Question {
   paper?: Pick<Paper, 'title' | 'year' | 'examMonth' | 'university' | 'fileName'>;
   relatedQuestions?: Array<Pick<Question, '_id' | 'questionNumber' | 'questionText' | 'questionTextGu' | 'marks' | 'subject' | 'paperId'> & { paper?: Pick<Paper, 'title' | 'year' | 'examMonth' | 'university'> | null }>;
   reviewStatus?: 'draft' | 'published' | 'rejected' | 'review_required';
+  answerQualityFlags?: string[];
 }
 
 /**
@@ -81,6 +82,7 @@ export interface Answer {
   metadata?: Record<string, unknown>;
   language?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   formattedContent?: Array<{ type: 'heading' | 'paragraph' | 'bold' | 'line' | 'table'; text?: string; rows?: string[][] }>;
+  contentStorage?: { provider: 'r2'; key?: string; contentType?: string; bytes?: number; sha256?: string };
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
   verified?: boolean;

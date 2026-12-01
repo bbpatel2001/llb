@@ -4,11 +4,15 @@ import { Answer, AnswerWritingGuide, Question } from '@/types';
 import { answersApi, questionsApi } from '@/lib/api';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { StudyActions } from '@/components/StudyActions';
-import { AdminTopicMapping } from '@/components/AdminTopicMapping';
 import { AnswerReviewPanel } from '@/components/Answers/AnswerReviewPanel';
 import { AdminTranslationPanel } from '@/components/Answers/AdminTranslationPanel';
+import { AdminRelatedQuestionsPanel } from '@/components/AdminRelatedQuestionsPanel';
+import { AdminQuestionEditor } from '@/components/AdminQuestionEditor';
+import { QuestionSuggestionPanel } from '@/components/QuestionSuggestionPanel';
 import { formatMarks, getErrorMessage } from '@/lib/utils';
 import { useLocale } from '@/context/LocaleContext';
+import { useAuth } from '@/context/AuthContext';
+import { adminApi } from '@/lib/api';
 import { CheckCircle2, Wand2, BookOpen, Lightbulb } from 'lucide-react';
 
 function FormattedAnswer({ text }: { text: string }) {
@@ -110,7 +114,13 @@ function localizedDifficulty(difficulty: string, locale: string): string {
   return ({ easy: 'સરળ', medium: 'મધ્યમ', hard: 'કઠિન' } as Record<string, string>)[difficulty] || difficulty;
 }
 
-function answerPlanForMarks(marks: number): string {
+function answerPlanForMarks(marks: number, locale: string = 'en'): string {
+  if (locale === 'gu') {
+    if (marks <= 5) return 'લગભગ ૧ A4 પાનું · ૩૫૦–૫૦૦ શબ્દો';
+    if (marks <= 15) return 'લગભગ ૨–૩ A4 પાનાં · ૯૦૦–૧,૨૦૦ શબ્દો';
+    if (marks <= 20) return 'લગભગ ૩–૪ A4 પાનાં · ૧,૩૦૦–૧,૬૦૦ શબ્દો';
+    return 'લગભગ ૪–૫ A4 પાનાં · ૧,૬૦૦–૨,૨૦૦ શબ્દો';
+  }
   if (marks <= 5) return 'approximately 1 A4 page · 350–500 words';
   if (marks <= 15) return 'approximately 2–3 A4 pages · 900–1,200 words';
   if (marks <= 20) return 'approximately 3–4 A4 pages · 1,300–1,600 words';
@@ -138,6 +148,19 @@ function compactExamDate(month: string | undefined, year: number | undefined): s
   };
   const shortMonth = month ? (abbreviations[month.toLowerCase()] || month.slice(0, 3)) : '';
   return year ? `${shortMonth}-${year}` : '';
+}
+
+function stripLeadingQuestionLabel(value: string): string {
+  const text = value.trim();
+  if (/^(?:question|q|પ્રશ્ન)\s*\d+(?:\s*\([A-Za-z0-9]+\))?\s*$/i.test(text)) return '';
+  return text.replace(/^\s*(?:(?:question|q|પ્રશ્ન)\s*)?\d+(?:\s*\([A-Za-z0-9]+\))?\s*[.):\-]\s*/i, '').trim();
+}
+
+function questionTextForLocale(question: Pick<Question, 'questionText' | 'questionTextGu'>, locale: string): string {
+  const preferred = locale === 'gu' ? question.questionTextGu : question.questionText;
+  const preferredText = preferred ? stripLeadingQuestionLabel(preferred) : '';
+  if (preferredText) return preferredText;
+  return stripLeadingQuestionLabel(question.questionText) || (locale === 'gu' ? 'પ્રશ્નનો લખાણ ઉપલબ્ધ નથી' : 'Question text unavailable');
 }
 
 function AnswerWritingGuidePanel({
@@ -191,6 +214,22 @@ const longQuestionSteps = [
   'End with a reasoned conclusion that directly answers the question. Use the mark-specific length shown for this question.',
 ];
 
+const shortQuestionStepsGu = [
+  'ચોક્કસ પ્રશ્નની સીધી વ્યાખ્યા અથવા સીધો જવાબ આપીને શરૂઆત કરો.',
+  'લાગુ પડતી કાયદાકીય જોગવાઈ લખો અને તેના આવશ્યક તત્ત્વો સમજાવો.',
+  'એક કે બે સંબંધિત ન્યાયનિર્ણયો/સત્તાવાર આધાર આપીને મુદ્દા સાથે જોડો.',
+  'સંક્ષિપ્ત નિષ્કર્ષ આપો અને પ્રશ્ન માટે દર્શાવેલી ગુણવાર લંબાઈ જાળવો.',
+];
+
+const longQuestionStepsGu = [
+  'પ્રશ્નમાં વપરાયેલ સૂચક શબ્દ સમજો અને ચોક્કસ કાયદાકીય મુદ્દો ઓળખો.',
+  'પરિચય લખો, વિષયની વ્યાખ્યા આપો અને જવાબની વ્યાપ્તિ સ્પષ્ટ કરો.',
+  'કાયદાકીય માળખું, તત્ત્વો, વર્ગીકરણો અને અપવાદો સમજાવો.',
+  'મુખ્ય ન્યાયનિર્ણયોનું વિશ્લેષણ કરો અને તેમના સિદ્ધાંતો પ્રશ્નના તથ્યો પર લાગુ કરો.',
+  'જ્યાં જરૂરી હોય ત્યાં વિરોધી દલીલો, ઉપાયો, મર્યાદાઓ અથવા સમીક્ષાત્મક મૂલ્યાંકન આપો.',
+  'પ્રશ્નનો સીધો અને કારણસભર નિષ્કર્ષ આપો તથા ગુણવાર લંબાઈ જાળવો.',
+];
+
 function normalizeAnswerText(value?: string): string {
   if (!value) return '';
   const lines = value.replace(/\r/g, '').split('\n');
@@ -226,6 +265,7 @@ function normalizeAnswerText(value?: string): string {
 export function QuestionDetailPage() {
   const { questionId } = useParams<{ questionId: string }>();
   const { locale, t } = useLocale();
+  const { user } = useAuth();
   console.log('🔄 QuestionDetailPage rendered with questionId:', questionId);
   const [question, setQuestion] = useState<Question | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -236,12 +276,14 @@ export function QuestionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'prepare' | 'answer'>('answer');
   const [activePrepareTab, setActivePrepareTab] = useState<'short' | 'long'>('short');
+  const [relatedBusy, setRelatedBusy] = useState(false);
 
   useEffect(() => {
     if (!questionId) return;
     console.log('📝 QuestionDetailPage: Loading question', questionId);
-    Promise.all([questionsApi.getById(questionId), answersApi.getByQuestion(questionId, locale)])
-      .then(([questionResponse, answerResponse]) => {
+    const qualityRequest = user?.role === 'admin' ? adminApi.getQuestionAnswerQuality(questionId) : Promise.resolve(null);
+    Promise.all([questionsApi.getById(questionId), answersApi.getByQuestion(questionId, locale), qualityRequest])
+      .then(([questionResponse, answerResponse, qualityResponse]) => {
         console.log('✅ Question API Response:', questionResponse);
         console.log('✅ Answers API Response:', answerResponse);
         const q = questionResponse.data?.question || questionResponse.data;
@@ -250,6 +292,9 @@ export function QuestionDetailPage() {
         console.log('📌 Extracted question:', q);
         console.log('📌 Extracted answers:', a);
         setQuestion(q);
+        if (qualityResponse?.data) {
+          setQuestion((current: Question | null) => current ? { ...current, answerQualityFlags: qualityResponse.data.answerQualityFlags || [] } : current);
+        }
         setAnswers(a);
       })
       .catch((err) => {
@@ -257,7 +302,7 @@ export function QuestionDetailPage() {
         setError(getErrorMessage(err));
       })
       .finally(() => setLoading(false));
-  }, [locale, questionId]);
+  }, [locale, questionId, user?.role]);
 
   const prepareAnswer = async (kind: 'short' | 'long') => {
     if (!questionId) return;
@@ -267,6 +312,19 @@ export function QuestionDetailPage() {
       setAnswers((current) => [...current.filter((answer) => answer.type !== kind), response.data.answer]);
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setPreparing(false); }
+  };
+
+  const removeRelatedQuestion = async (relatedQuestionId: string) => {
+    if (!questionId || !question) return;
+    try {
+      setRelatedBusy(true);
+      const response = await adminApi.updateRelatedQuestions(questionId, (question.relatedQuestions || []).map((item) => item._id).filter((id) => id !== relatedQuestionId));
+      setQuestion((current) => current ? { ...current, relatedQuestions: response.data.relatedQuestions || [] } : current);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setRelatedBusy(false);
+    }
   };
 
   if (loading) {
@@ -317,12 +375,14 @@ export function QuestionDetailPage() {
   const answerFormatCount = new Set(
     answers.map((answer) => answer.targetMarks ?? (answer.type === 'short' ? 5 : answer.type === 'long' ? 25 : answer.type)),
   ).size;
-  const displayQuestionText = locale === 'gu' ? (question.questionTextGu || question.questionText) : question.questionText;
+  const displayQuestionText = questionTextForLocale(question, locale);
   const repeatedExamOccurrences = Array.from(new Set([
     question.paper?.year ? compactExamDate(question.paper.examMonth, question.paper.year) : '',
     ...(question.relatedQuestions || []).map((related) => related.paper?.year ? compactExamDate(related.paper.examMonth, related.paper.year) : ''),
   ].filter(Boolean))).sort((a, b) => Number(b.match(/\d{4}/)?.[0] || 0) - Number(a.match(/\d{4}/)?.[0] || 0));
   const shortGuide = shortAnswer?.writingGuide;
+  const isAdmin = user?.role === 'admin';
+  const hasR2Answer = isAdmin && answers.some((answer) => answer.contentStorage?.provider === 'r2');
   const shortInclusions = shortGuide?.include?.slice(0, 4) ?? [
     t('directAnswer'),
     t('legalTerminology'),
@@ -336,7 +396,7 @@ export function QuestionDetailPage() {
       <div>
         <article className="rounded-lg border-l-4 border-blue-600 bg-blue-50 px-6 py-5">
           <h1 className="text-2xl font-semibold leading-relaxed text-gray-900 whitespace-pre-wrap">
-            {t('question')} {question.questionNumber} : {displayQuestionText}
+            {t('question')} {question.questionNumber}{displayQuestionText ? ` : ${displayQuestionText}` : ''}
           </h1>
           {repeatedExamOccurrences.length > 1 && (
             <p className="mt-3 text-sm font-semibold text-indigo-800">
@@ -351,6 +411,13 @@ export function QuestionDetailPage() {
           {question.paper?.examMonth && <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-700">{t('month')}: {localizedMonth(question.paper.examMonth, locale)}</span>}
           {question.paper?.university && <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-700">{t('university')}: {question.paper.university}</span>}
         </div>
+        {isAdmin && (hasR2Answer || (question.answerQualityFlags?.length || 0) > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <span className="text-xs font-bold uppercase tracking-wide text-amber-900">Admin audit</span>
+            {hasR2Answer && <span className="rounded bg-blue-100 px-2 py-1 text-xs font-bold text-blue-800">R2</span>}
+            {(question.answerQualityFlags || []).map((flag) => <span key={flag} className="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">{flag}</span>)}
+          </div>
+        )}
       </div>
 
       {question.relatedQuestions && question.relatedQuestions.length > 0 && (
@@ -360,17 +427,20 @@ export function QuestionDetailPage() {
           <div className="mt-3 space-y-2">
             {question.relatedQuestions.map((related) => (
               <Link key={related._id} to={`/questions/${related._id}`} className="block rounded-md border border-indigo-100 bg-white p-3 hover:border-indigo-400">
-                <div className="text-sm font-semibold text-indigo-800">Question {related.questionNumber} · {related.paper?.examMonth || ''} {related.paper?.year || ''}</div>
-                <div className="mt-1 text-sm text-gray-800">{locale === 'gu' ? (related.questionTextGu || related.questionText) : related.questionText}</div>
+                <div className="flex items-center justify-between gap-2 text-sm font-semibold text-indigo-800"><span>{locale === 'gu' ? 'પ્રશ્ન' : 'Question'} {related.questionNumber} · {related.paper?.examMonth ? localizedMonth(related.paper.examMonth, locale) : ''} {related.paper?.year || ''}</span>{user?.role === 'admin' && <button type="button" disabled={relatedBusy} onClick={(event) => { event.preventDefault(); void removeRelatedQuestion(related._id); }} className="rounded bg-red-100 px-2 py-1 text-xs font-semibold text-red-800 disabled:opacity-50">{locale === 'gu' ? 'દૂર કરો' : 'Remove'}</button>}</div>
+                <div className="mt-1 text-sm text-gray-800">{questionTextForLocale(related, locale)}</div>
               </Link>
             ))}
           </div>
         </section>
       )}
 
+      {user?.role === 'admin' && <AdminRelatedQuestionsPanel question={question} onChanged={(relatedQuestions) => setQuestion((current) => current ? { ...current, relatedQuestions } : current)} />}
+
       {/* Study actions */}
       <StudyActions targetType="question" targetId={question._id} />
-      <AdminTopicMapping question={question} onSaved={(topicRefs) => setQuestion((current) => current ? { ...current, topicRefs } : current)} />
+      {isAdmin && <AdminQuestionEditor question={question} answers={answers} onQuestionChanged={setQuestion} onAnswersChanged={setAnswers} />}
+      {user && !isAdmin && questionId && <QuestionSuggestionPanel questionId={questionId} user={user} />}
       <AdminTranslationPanel questionId={question._id} />
 
       {/* Tab Navigation */}
@@ -401,7 +471,7 @@ export function QuestionDetailPage() {
 
       {/* Tab Content */}
       <div className="bg-white rounded-b-lg shadow">
-        {/* How to Write Tab - Shows SHORT ANSWER */}
+        {/* How to Write Tab - Guidance only; full answers belong in the Answers tab */}
         {activeTab === 'prepare' && (
           <div className="p-8 space-y-6">
             <div className="flex flex-wrap gap-2 border-b" role="tablist" aria-label="How to Write sections">
@@ -416,7 +486,7 @@ export function QuestionDetailPage() {
                     : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900'
                 }`}
               >
-                Short Question
+                  {locale === 'gu' ? 'ટૂંકો પ્રશ્ન' : 'Short Question'}
               </button>
               <button
                 type="button"
@@ -429,33 +499,31 @@ export function QuestionDetailPage() {
                     : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900'
                 }`}
               >
-                Long Question
+                  {locale === 'gu' ? 'વિસ્તૃત પ્રશ્ન' : 'Long Question'}
               </button>
             </div>
             {activePrepareTab === 'short' && (
               <div className="space-y-6" role="tabpanel">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b">
               <div>
-                <h2 className="text-xl font-semibold text-gray-900">📝 {t('shortAnswerExample')}</h2>
+                <h2 className="text-xl font-semibold text-gray-900">📝 {locale === 'gu' ? 'ટૂંકો જવાબ કેવી રીતે લખવો' : 'How to write a short answer'}</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  {answerPlanForMarks(question.marks || 0)}
+                  {answerPlanForMarks(question.marks || 0, locale)}
                 </p>
               </div>
             </div>
 
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-5">
-              <h3 className="font-semibold text-gray-900 mb-2">How to Write a Short Question Answer</h3>
-              <p className="text-sm text-amber-900 mb-3">Use the mark-specific target shown above, with the important provisions and relevant case examples.</p>
+              <h3 className="font-semibold text-gray-900 mb-2">{locale === 'gu' ? 'ટૂંકા પ્રશ્નનો જવાબ કેવી રીતે લખવો' : 'How to Write a Short Question Answer'}</h3>
+              <p className="text-sm text-amber-900 mb-3">{locale === 'gu' ? 'ઉપર દર્શાવેલી ગુણવાર લંબાઈ સાથે મહત્વની જોગવાઈઓ અને સંબંધિત ન્યાયનિર્ણયોનો સમાવેશ કરો.' : 'Use the mark-specific target shown above, with the important provisions and relevant case examples.'}</p>
               <ol className="space-y-2 text-sm text-gray-800 list-decimal list-inside">
-                {shortQuestionSteps.map((step) => <li key={step}>{step}</li>)}
+                {(locale === 'gu' ? shortQuestionStepsGu : shortQuestionSteps).map((step) => <li key={step}>{step}</li>)}
               </ol>
             </div>
 
-            {answers.length > 0 && shortAnswer ? (
+            {answers.length > 0 && (shortAnswer || shortGuide) ? (
               <div className="space-y-4">
-                {/* Answer Card */}
                 <div className="border-l-4 border-amber-500 bg-white rounded-lg shadow-md overflow-hidden">
-                  {/* Header */}
                   <div className="bg-gradient-to-r from-amber-50 to-yellow-50 px-6 py-4 border-b-2 border-amber-200">
                     <div className="flex items-center justify-between">
                       <div>
@@ -476,16 +544,6 @@ export function QuestionDetailPage() {
                           <span>{inclusion}</span>
                         </div>
                       ))}
-                    </div>
-                  </div>
-
-                  {/* Actual Answer Text */}
-                  <div className="px-6 py-6 bg-white">
-                    <div className="mb-4">
-                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('realAnswerContent')}</p>
-                      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-800 leading-relaxed text-sm whitespace-pre-wrap font-serif">
-                        {normalizeAnswerText(shortAnswer?.text || shortGuide?.modelAnswer || shortAnswer?.answer)}
-                      </div>
                     </div>
                   </div>
 
@@ -529,7 +587,7 @@ export function QuestionDetailPage() {
                 {/* Note at bottom */}
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
                   <p className="text-sm text-amber-900">
-                    <strong>📌 Note:</strong> {t('examNote')}
+                    <strong>📌 {locale === 'gu' ? 'નોંધ:' : 'Note:'}</strong> {locale === 'gu' ? 'આ ટેબમાં માત્ર જવાબની રચના અને મુખ્ય મુદ્દાઓ છે. સંપૂર્ણ જવાબ વાંચવા માટે “જવાબો” ટેબ ખોલો.' : <>This tab explains the structure and key points only. Open the <strong>Answers</strong> tab to read the complete answer.</>}
                   </p>
                 </div>
               </div>
@@ -547,30 +605,27 @@ export function QuestionDetailPage() {
           <div className="space-y-6" role="tabpanel">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b">
               <div>
-                <h2 className="text-xl font-semibold text-gray-900">How to Answer Long Question</h2>
-                <p className="text-sm text-gray-600 mt-1">{locale === 'gu' ? `લક્ષ્ય લંબાઈ: ${answerPlanForMarks(question.marks || 0)}, વિગતવાર કાયદાકીય વિશ્લેષણ અને સંબંધિત કેસ ઉદાહરણો સાથે.` : `Target length: ${answerPlanForMarks(question.marks || 0)}, with detailed legal analysis and relevant case examples.`}</p>
+                <h2 className="text-xl font-semibold text-gray-900">{locale === 'gu' ? 'વિસ્તૃત પ્રશ્નનો જવાબ કેવી રીતે લખવો' : 'How to Answer Long Question'}</h2>
+                <p className="text-sm text-gray-600 mt-1">{locale === 'gu' ? `લક્ષ્ય લંબાઈ: ${answerPlanForMarks(question.marks || 0, locale)}, વિગતવાર કાયદાકીય વિશ્લેષણ અને સંબંધિત કેસ ઉદાહરણો સાથે.` : `Target length: ${answerPlanForMarks(question.marks || 0, locale)}, with detailed legal analysis and relevant case examples.`}</p>
               </div>
             </div>
 
             <div className="rounded-lg bg-blue-50 border border-blue-200 p-5">
-              <h3 className="font-semibold text-gray-900 mb-2">Long Question Writing Structure</h3>
+              <h3 className="font-semibold text-gray-900 mb-2">{locale === 'gu' ? 'વિસ્તૃત પ્રશ્નના જવાબની રચના' : 'Long Question Writing Structure'}</h3>
               <ol className="space-y-2 text-sm text-gray-800 list-decimal list-inside">
-                {longQuestionSteps.map((step) => <li key={step}>{step}</li>)}
+                {(locale === 'gu' ? longQuestionStepsGu : longQuestionSteps).map((step) => <li key={step}>{step}</li>)}
               </ol>
             </div>
 
             {latestLongAnswer?.writingGuide ? (
               <div className="border-l-4 border-blue-600 bg-white rounded-lg shadow-md overflow-hidden">
                 <div className="bg-gradient-to-r from-blue-50 to-blue-100 px-6 py-4 border-b">
-                  <h3 className="font-semibold text-gray-900 uppercase text-sm">Long Answer Example ({question.marks || 0} {t('marks')})</h3>
+                  <h3 className="font-semibold text-gray-900 uppercase text-sm">{locale === 'gu' ? `વિસ્તૃત જવાબ માટે લેખન માર્ગદર્શન (${question.marks || 0} ${t('marks')})` : `Long answer writing guidance (${question.marks || 0} ${t('marks')})`}</h3>
                 </div>
                 <div className="p-6 space-y-6 bg-white">
-                  <AnswerWritingGuidePanel guide={latestLongAnswer.writingGuide} marksLabel="20-25" />
-                  <div>
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('realAnswerContent')}</p>
-                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-800 leading-relaxed text-sm whitespace-pre-wrap font-serif">
-                      {normalizeAnswerText(latestLongAnswer.text || latestLongAnswer.writingGuide.modelAnswer || latestLongAnswer.answer)}
-                    </div>
+                  <AnswerWritingGuidePanel guide={latestLongAnswer.writingGuide} marksLabel={locale === 'gu' ? '૨૦/૨૫ ગુણ' : '20-25 marks'} title={locale === 'gu' ? 'આ જવાબ કેવી રીતે લખવો' : 'How to write this answer'} />
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                    {locale === 'gu' ? <>સંપૂર્ણ જવાબ વાંચવા માટે “જવાબો” ટેબ ખોલો.</> : <>Open the <strong>Answers</strong> tab to read the complete answer for this question.</>}
                   </div>
                 </div>
               </div>

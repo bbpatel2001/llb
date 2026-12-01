@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { Quiz, QuizAttempt } from '../models/Quiz';
-import { Question } from '../models/Question';
+import { Question, relatedQuestionGroupKey } from '../models/Question';
 import { Flashcard } from '../models/Flashcard';
 import QuizGenerationService from '../services/quizGenerationService';
 import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
@@ -24,15 +24,22 @@ function timedQuestionQuery(req: Request): Record<string, unknown> {
 }
 
 async function getTimedQuestions(req: Request) {
-  const questions = await Question.find(timedQuestionQuery(req)).select('_id subject marks options correctAnswer').lean();
+  const questions = await Question.find(timedQuestionQuery(req)).select('_id subject marks options correctAnswer relatedQuestionIds').lean();
   const questionIds = questions.map((question) => question._id);
   const flashcards = await Flashcard.find({ sourceQuestionId: { $in: questionIds }, optionStatus: { $in: ['approved', 'source'] }, correctAnswer: { $exists: true, $nin: [null, ''] } }).select('sourceQuestionId options correctAnswer').lean();
   const flashcardByQuestion = new Map(flashcards.map((card) => [String(card.sourceQuestionId), card]));
-  return questions.filter((question) => {
+  const answerable = questions.filter((question) => {
     const card = flashcardByQuestion.get(String(question._id));
     const options = question.options?.length ? question.options : card?.options;
     const correctAnswer = question.correctAnswer || card?.correctAnswer;
     return Boolean(options && options.length >= 2 && correctAnswer);
+  });
+  const seenGroups = new Set<string>();
+  return answerable.filter((question) => {
+    const key = relatedQuestionGroupKey(question);
+    if (seenGroups.has(key)) return false;
+    seenGroups.add(key);
+    return true;
   });
 }
 

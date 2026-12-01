@@ -44,6 +44,14 @@ export interface IFormattedAnswerBlock {
   rows?: string[][];
 }
 
+export interface IAnswerContentStorage {
+  provider: 'r2';
+  key: string;
+  contentType: 'application/json';
+  bytes: number;
+  sha256: string;
+}
+
 export interface IAnswer extends Document {
   questionId: mongoose.Types.ObjectId;
   paperId: mongoose.Types.ObjectId;
@@ -56,6 +64,7 @@ export interface IAnswer extends Document {
   translationStatus?: 'source' | 'ai_draft' | 'review_required' | 'approved' | 'published' | 'rejected' | 'outdated';
   text: string;
   formattedContent?: IFormattedAnswerBlock[];
+  contentStorage?: IAnswerContentStorage;
   wordCount: number;
   keyPoints: string[];
   casesReferred: ICaseReference[];
@@ -159,6 +168,13 @@ const AnswerSchema = new Schema<IAnswer>(
       type: String,
     },
     formattedContent: { type: Schema.Types.Mixed },
+    contentStorage: {
+      provider: { type: String, enum: ['r2'] },
+      key: String,
+      contentType: String,
+      bytes: Number,
+      sha256: String,
+    },
     wordCount: {
       type: Number,
       default: 0,

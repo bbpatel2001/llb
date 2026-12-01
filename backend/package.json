@@ -26,6 +26,12 @@
     "generate:flashcard-options": "tsx src/scripts/generateFlashcardOptions.ts",
     "backfill:flashcard-options": "tsx src/scripts/backfillDraftFlashcardOptions.ts",
     "import:sem1-source-answers": "tsx src/scripts/importSem1SourceAnswers.ts",
+    "migrate:answers-to-r2": "tsx src/scripts/migrateAnswerBodiesToR2.ts",
+    "purge:r2-placeholders": "tsx src/scripts/purgePlaceholderAnswerBodies.ts",
+    "purge:r2-generated-placeholders": "tsx src/scripts/purgeGeneratedAnswerPlaceholders.ts",
+    "audit:sem1-answer-quality": "tsx src/scripts/auditSemester1AnswerQuality.ts",
+    "audit:sem1-answer-quality:apply": "tsx src/scripts/auditSemester1AnswerQuality.ts --apply",
+    "normalize:related-question-groups": "tsx src/scripts/normalizeRelatedQuestionGroups.ts",
     "backfill:answers": "tsx src/scripts/backfillAnswersCoverage.ts",
     "translate:answer": "tsx src/scripts/translateAnswer.ts"
   },
@@ -38,6 +44,7 @@
   "author": "Xeevi",
   "license": "MIT",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.723.0",
     "axios": "^1.6.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
