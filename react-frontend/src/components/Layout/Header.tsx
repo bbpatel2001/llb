@@ -44,9 +44,10 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
         </form>
 
         <div className={`${user ? 'ml-auto md:ml-5' : 'ml-3'} flex items-center gap-2 sm:gap-4`}>
-          <label className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex" htmlFor="header-locale">
+          <label className="flex shrink-0 items-center gap-1.5 text-xs text-slate-500" htmlFor="header-locale">
             <Globe2 className="h-4 w-4" aria-hidden="true" />
-            <select id="header-locale" value={locale} onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="cursor-pointer border-0 bg-transparent pr-1 text-xs text-slate-600 outline-none">
+            <span className="sr-only">Language</span>
+            <select id="header-locale" value={locale} aria-label="Language" onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="max-w-[92px] cursor-pointer border-0 bg-transparent pr-1 text-xs text-slate-600 outline-none sm:max-w-none">
               <option value="en">English</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="or">ଓଡ଼ିଆ</option><option value="kn">ಕನ್ನಡ</option>
             </select>
           </label>
