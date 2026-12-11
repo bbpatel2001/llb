@@ -136,6 +136,8 @@ export const questionsApi = {
   getByPaper: (paperId: string, skip = 0, limit = 100) =>
     api.get(`/api/papers/${paperId}/questions`, { params: { skip, limit } }),
   getFilters: () => api.get('/api/questions/filters'),
+  getRepeated: (params: { semester?: string; subject?: string; type?: string; limit?: number } = {}) =>
+    api.get('/api/questions/repeated', { params }),
 };
 
 /**

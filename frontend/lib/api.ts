@@ -20,6 +20,7 @@ export const questionsApi = {
     apiClient.get(`/questions/subject/${subject}`, { params }),
   search: (query: string, params?: any) => 
     apiClient.get(`/questions/search`, { params: { ...params, query } }),
+  getRepeated: (params?: any) => apiClient.get('/questions/repeated', { params }),
 };
 
 // Content API - Answers
