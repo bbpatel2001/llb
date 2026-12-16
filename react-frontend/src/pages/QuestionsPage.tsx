@@ -28,6 +28,7 @@ export function QuestionsPage() {
   const [semesterMenuOpen, setSemesterMenuOpen] = useState(false);
   const [subject, setSubject] = useState('');
   const [type, setType] = useState('');
+  const [label, setLabel] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -49,16 +50,16 @@ export function QuestionsPage() {
           const response = await questionsApi.getRepeated({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, limit: 100 });
           setRepeatedQuestions(response.data.groups || []);
         } else {
-          const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, search: search || undefined, university: user?.university || undefined, skip: (page - 1) * limit, limit });
+          const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, label: label || undefined, search: search || undefined, university: user?.university || undefined, skip: (page - 1) * limit, limit });
           setQuestions(response.data.questions || []); setTotal(response.data.total || 0);
         }
       } catch (err) { setError(getErrorMessage(err)); }
       finally { setLoading(false); }
     };
     load();
-  }, [selectedSemesters, subject, type, search, page, user?.university, view]);
+  }, [selectedSemesters, subject, type, label, search, page, user?.university, view]);
 
-  const reset = () => { setSelectedSemesters([]); setSubject(''); setType(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
+  const reset = () => { setSelectedSemesters([]); setSubject(''); setType(''); setLabel(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
   const pages = Math.max(1, Math.ceil(total / limit));
 
   return (
@@ -83,6 +84,7 @@ export function QuestionsPage() {
         </div>
         <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">All subjects</option>{(selectedSemesters.length === 1 && selectedSemesters[0] === 1 ? [...SEMESTER1_SUBJECTS] : subjects).map((value) => <option key={value} value={value}>{value}</option>)}</select>
         <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">All types</option>{types.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <input value={label} onChange={(e) => { setLabel(e.target.value); setPage(1); }} placeholder="Label (e.g. IMP26)" className="rounded-lg border px-3 py-2" />
         <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search questions..." className="rounded-lg border px-3 py-2 lg:col-span-2" />
         <button type="button" onClick={reset} className="text-sm text-gray-600 hover:text-primary-700 text-left">Clear filters</button>
       </div>

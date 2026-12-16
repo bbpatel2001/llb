@@ -202,7 +202,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
 // Get all questions with semester, subject, type, and text filters
 app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   try {
-    const { semester, subject, type, search, university, skip = 0, limit = 50 } = req.query;
+    const { semester, subject, type, label, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
     if (semester) {
       const semesterValues = (Array.isArray(semester) ? semester : [semester])
@@ -221,6 +221,7 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       ];
     }
     if (type) query.type = (type as string).toUpperCase();
+    if (label) query.tags = { $regex: `^${escapeRegex(String(label).trim())}$`, $options: "i" };
     if (search) {
       query.$and = [{
         $or: [

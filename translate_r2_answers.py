@@ -252,7 +252,7 @@ def main() -> int:
         if args.answer_type:
             source_filter["type"] = args.answer_type
         for source in answers.find(source_filter).sort([("type", 1), ("targetMarks", 1)]):
-            if args.limit and processed >= args.limit:
+            if args.limit and scanned >= args.limit:
                 break
             scanned += 1
             qid = str(question["_id"])
