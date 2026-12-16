@@ -29,18 +29,60 @@ const IMP26_QUESTION_TEXTS = [
   'Explain kidnapping, abduction, human trafficking and unlawful compulsory labour under BNS, 2023.',
 ];
 
+const IMP26_ANCHORS = [
+  ['objects', 'reasons', 'inserted', 'amended'], ['crime', 'stages'], ['territorial', 'jurisdiction'],
+  ['theories', 'punishments'], ['death', 'penalty', 'imprisonment'], ['mistake', 'fact', 'accident'],
+  ['unsound', 'mind', 'minor'], ['private', 'defence'], ['abetment', 'kinds'], ['conspiracy'],
+  ['attempt', 'offence'], ['rape'], ['gang', 'rape'], ['sexual', 'harassment'], ['voyeurism', 'stalking'],
+  ['dowry', 'death'], ['children'], ['culpable', 'homicide', 'murder'], ['rash', 'negligent', 'death'],
+  ['attempt', 'murder', 'culpable', 'homicide'], ['organised', 'terrorist'], ['hurt', 'grievous', 'acid'],
+  ['wrongful', 'restraint', 'confinement'], ['criminal', 'force', 'assault'], ['kidnapping', 'abduction'],
+];
+
 function normalizeQuestion(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const IGNORED_WORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'between', 'by', 'can', 'does', 'explain', 'for',
+  'from', 'how', 'in', 'into', 'is', 'it', 'its', 'of', 'on', 'or', 'relating', 'state', 'the',
+  'their', 'this', 'to', 'under', 'what', 'when', 'which', 'with', 'write', 'discuss', 'define',
+  'provisions', 'provision', 'essential', 'elements', 'various', 'different', 'bns', '2023',
+  'bharatiya', 'nyaya', 'sanhita',
+]);
+
+function legalTerms(text: string): Set<string> {
+  return new Set(normalizeQuestion(text).split(' ').filter((word) => word.length > 2 && !IGNORED_WORDS.has(word)));
+}
+
+function matchQuestion(sourceText: string, anchors: string[], questions: Array<{ _id: unknown; questionText: string }>) {
+  const sourceTerms = legalTerms(sourceText);
+  const ranked = questions.map((question) => {
+    const candidateTerms = legalTerms(question.questionText);
+    const overlap = [...sourceTerms].filter((term) => candidateTerms.has(term)).length;
+    const anchorOverlap = anchors.filter((term) => candidateTerms.has(term)).length;
+    const score = overlap / Math.max(1, Math.min(sourceTerms.size, candidateTerms.size));
+    return { question, overlap, anchorOverlap, score };
+  }).filter((item) => item.anchorOverlap === anchors.length)
+    .sort((left, right) => right.score - left.score || right.overlap - left.overlap);
+  const best = ranked[0];
+  if (!best || best.overlap < 2 || best.score < 0.35) return null;
+  return best;
 }
 
 async function main(): Promise<void> {
   await connectDB();
   try {
-    const questions = await Question.find({ semester: 1 }).select('_id questionText').lean();
-    const byText = new Map(questions.map((question) => [normalizeQuestion(question.questionText), question]));
-    const matched = IMP26_QUESTION_TEXTS.map((text) => byText.get(normalizeQuestion(text))).filter(Boolean);
-    const matchedIds = matched.map((question) => question!._id);
-    const unmatched = IMP26_QUESTION_TEXTS.filter((text) => !byText.has(normalizeQuestion(text)));
+    const questions = await Question.find({
+      semester: 1,
+      questionNumber: { $not: /^SYL-/i },
+      subject: { $regex: /Criminal Law/i },
+    }).select('_id questionText questionNumber subject').lean();
+    const mappings = IMP26_QUESTION_TEXTS.map((text, index) => ({ sourceText: text, match: matchQuestion(text, IMP26_ANCHORS[index], questions) }));
+    mappings.forEach(({ sourceText, match }) => console.log(JSON.stringify({ sourceText, matched: match ? { id: match.question._id, questionText: match.question.questionText, overlap: match.overlap, score: Number(match.score.toFixed(2)) } : null })));
+    const matched = mappings.map(({ match }) => match?.question).filter(Boolean);
+    const matchedIds = [...new Map(matched.map((question) => [String(question!._id), question!._id])).values()];
+    const unmatched = mappings.filter(({ match }) => !match).map(({ sourceText }) => sourceText);
     if (unmatched.length > 0) {
       console.warn(JSON.stringify({ label: 'IMP26', unmatched }, null, 2));
     }
