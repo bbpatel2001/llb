@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/utils';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
+import { Locale } from '@/i18n';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
@@ -17,6 +18,9 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [university, setUniversity] = useState('');
+  const [llbSemester, setLlbSemester] = useState('1');
+  const [examLanguage, setExamLanguage] = useState<Locale>('en');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
@@ -29,7 +33,7 @@ export function AuthPage({ mode }: AuthPageProps) {
     setError(null);
 
     try {
-      if (isRegister) await register(name, email, password, turnstileToken);
+      if (isRegister) await register({ name, email, password, university, llbSemester: Number(llbSemester), examLanguage, turnstileToken });
       else await login(email, password, turnstileToken);
       const destination = (location.state as { from?: string } | null)?.from || '/dashboard';
       navigate(destination, { replace: true });
@@ -76,6 +80,37 @@ export function AuthPage({ mode }: AuthPageProps) {
           Password
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} className="mt-1 w-full rounded border px-3 py-2" />
         </label>
+
+        {isRegister && (
+          <>
+            <label className="block text-sm font-medium text-gray-700">
+              University name
+              <input value={university} onChange={(event) => setUniversity(event.target.value)} required minLength={2} maxLength={160} placeholder="e.g. Gujarat University" className="mt-1 w-full rounded border px-3 py-2" />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-gray-700">
+                LLB semester
+                <select value={llbSemester} onChange={(event) => setLlbSemester(event.target.value)} required className="mt-1 w-full rounded border px-3 py-2">
+                  {[1, 2, 3, 4, 5, 6].map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                LLB exam language
+                <select value={examLanguage} onChange={(event) => setExamLanguage(event.target.value as Locale)} required className="mt-1 w-full rounded border px-3 py-2">
+                  <option value="en">English</option>
+                  <option value="gu">ગુજરાતી</option>
+                  <option value="mr">मराठी</option>
+                  <option value="hi">हिन्दी</option>
+                  <option value="ta">தமிழ்</option>
+                  <option value="te">తెలుగు</option>
+                  <option value="or">ଓଡ଼ିଆ</option>
+                  <option value="kn">ಕನ್ನಡ</option>
+                </select>
+              </label>
+            </div>
+            <p className="text-xs text-gray-500">English is selected by default. Choose your examination language for questions and answers; you can change it later.</p>
+          </>
+        )}
 
         {!isRegister && <button type="button" onClick={() => setForgotMode((value) => !value)} className="text-sm font-semibold text-primary-700 hover:underline">{forgotMode ? 'Back to sign in' : 'Forgot password?'}</button>}
 

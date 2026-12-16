@@ -17,6 +17,18 @@ interface Question {
   paperId?: string;
 }
 
+interface RepeatedQuestion {
+  id: string;
+  questionText: string;
+  subject: string;
+  semester: number;
+  marks: number;
+  repeatCount: number;
+  years: number[];
+  lastAskedYear?: number | null;
+  questionIds: string[];
+}
+
 export default function QuestionsPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,13 +37,16 @@ export default function QuestionsPage() {
   const [selectedSemester, setSelectedSemester] = useState<number | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<'all' | 'repeated'>('all');
+  const [repeatedQuestions, setRepeatedQuestions] = useState<RepeatedQuestion[]>([]);
 
   const semesters = [1, 2, 3, 4, 5, 6];
   const types = ['MCQ', 'SHORT', 'LONG', 'DESCRIPTIVE'];
 
   useEffect(() => {
-    fetchQuestions();
-  }, [selectedSemester, selectedType, page]);
+    if (view === 'repeated') fetchRepeatedQuestions();
+    else fetchQuestions();
+  }, [selectedSemester, selectedType, page, view]);
 
   const fetchQuestions = async () => {
     try {
@@ -61,6 +76,23 @@ export default function QuestionsPage() {
     }
   };
 
+  const fetchRepeatedQuestions = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await questionsApi.getRepeated({
+        semester: selectedSemester || undefined,
+        limit: 100,
+      });
+      setRepeatedQuestions(response.data.groups || []);
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Failed to fetch repeated questions');
+      setRepeatedQuestions([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
@@ -75,6 +107,21 @@ export default function QuestionsPage() {
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Question Papers</h1>
         <p className="text-gray-600 mt-2">Browse and study questions from LLB examination papers</p>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          onClick={() => { setView('all'); setPage(1); }}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${view === 'all' ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 border border-gray-300'}`}
+        >
+          All Questions
+        </button>
+        <button
+          onClick={() => { setView('repeated'); setPage(1); }}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${view === 'repeated' ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 border border-gray-300'}`}
+        >
+          Repeated Questions
+        </button>
       </div>
 
       {/* Search and Filters */}
@@ -167,6 +214,40 @@ export default function QuestionsPage() {
 
       {loading ? (
         <LoadingSpinner />
+      ) : view === 'repeated' ? (
+        repeatedQuestions.length === 0 ? (
+          <div className="bg-white rounded-lg shadow p-12 text-center">
+            <p className="text-gray-600 text-lg">No linked repeated questions found for this filter.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {repeatedQuestions.map((question) => (
+              <div key={question.id} className="bg-white rounded-lg shadow p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                    Asked {question.repeatCount} times
+                  </span>
+                  <span className="text-sm text-gray-500">
+                    {question.subject} · Semester {question.semester} · {question.marks} marks
+                  </span>
+                </div>
+                <p className="text-gray-800 font-medium">{question.questionText}</p>
+                <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
+                  <span className="text-sm text-gray-500">
+                    Years: {question.years.join(', ')}{question.lastAskedYear ? ` · Last asked ${question.lastAskedYear}` : ''}
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {question.questionIds.map((id) => (
+                      <a key={id} href={`/questions/${id}`} className="text-sm text-primary-600 hover:text-primary-700">
+                        View paper
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
       ) : questions.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
           <p className="text-gray-600 text-lg">No questions found. Try adjusting your filters.</p>

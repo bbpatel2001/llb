@@ -29,6 +29,8 @@ export interface IQuestion extends Document {
   rawText?: string;
   sourceLocation?: { page?: number; span?: string };
   validationIssues: string[];
+  /** Structured answer coverage/length labels maintained by the Semester 1 audit. */
+  answerQualityFlags: string[];
   topicRefs: Array<{
     syllabusId: mongoose.Types.ObjectId;
     syllabusVersion: number;
@@ -38,6 +40,10 @@ export interface IQuestion extends Document {
   publishedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export function relatedQuestionGroupKey(question: Pick<IQuestion, '_id' | 'relatedQuestionIds'>): string {
+  return [String(question._id), ...(question.relatedQuestionIds || []).map(String)].sort()[0];
 }
 
 const QuestionSchema = new Schema<IQuestion>(
@@ -121,6 +127,9 @@ const QuestionSchema = new Schema<IQuestion>(
     rawText: String,
     sourceLocation: { page: Number, span: String },
     validationIssues: { type: [String], default: [] },
+    // Do not expose answer-audit labels through public question endpoints.
+    // Admin routes explicitly select this field when needed.
+    answerQualityFlags: { type: [String], default: [], index: true, select: false },
     topicRefs: [{
       syllabusId: { type: Schema.Types.ObjectId, ref: 'Syllabus', required: true },
       syllabusVersion: { type: Number, required: true, min: 1 },

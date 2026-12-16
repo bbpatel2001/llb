@@ -1,5 +1,6 @@
 import { Quiz, QuizAttempt, IQuiz } from '../models/Quiz';
-import { Question, IQuestion } from '../models/Question';
+import { Question, IQuestion, relatedQuestionGroupKey } from '../models/Question';
+import { Flashcard } from '../models/Flashcard';
 
 /**
  * Quiz Generation Service
@@ -21,6 +22,7 @@ export class QuizGenerationService {
     isPaid: boolean;
     tags?: string[];
     visibility?: 'public' | 'private' | 'draft';
+    duration?: number;
   }): Promise<IQuiz> {
     try {
       // Fetch questions and calculate total marks
@@ -32,14 +34,15 @@ export class QuizGenerationService {
         throw new Error('No questions found with provided IDs');
       }
 
-      const quizQuestions = questions.map((q, idx) => ({
+      const uniqueQuestions = questions.filter((question, index, list) => list.findIndex((candidate) => relatedQuestionGroupKey(candidate) === relatedQuestionGroupKey(question)) === index);
+      const quizQuestions = uniqueQuestions.map((q, idx) => ({
         questionId: q._id as any,
         marks: q.marks || 10,
         order: idx + 1,
       }));
 
       const totalMarks = quizQuestions.reduce((sum, q) => sum + q.marks, 0);
-      const duration = Math.ceil((questions.length * 1.5) / 60); // 1.5 min per question average
+      const duration = data.duration || Math.max(5, Math.ceil((uniqueQuestions.length * 1.5) / 60));
 
       const quiz = new Quiz({
         title: data.title,
@@ -90,6 +93,7 @@ export class QuizGenerationService {
 
       const difficulties = difficultyMap[data.difficulty];
       const selectedQuestions: IQuestion[] = [];
+      const selectedGroups = new Set<string>();
       let currentMarks = 0;
       const targetMarks = data.targetMarks || 100;
 
@@ -97,15 +101,17 @@ export class QuizGenerationService {
       for (let i = 0; i < data.totalQuestions; i++) {
         const difficulty = difficulties[i % difficulties.length];
 
-        const question = await Question.findOne({
+        const candidates = await Question.find({
           subject: data.subject,
           semester: data.semester,
           difficulty,
           marks: { $lte: targetMarks - currentMarks },
-        });
+        }).sort({ questionNumber: 1 }).limit(100);
+        const question = candidates.find((candidate) => !selectedGroups.has(relatedQuestionGroupKey(candidate)));
 
         if (question) {
           selectedQuestions.push(question);
+          selectedGroups.add(relatedQuestionGroupKey(question));
           currentMarks += question.marks || 10;
         }
 
@@ -145,11 +151,18 @@ export class QuizGenerationService {
     isPaid?: boolean;
   }): Promise<IQuiz> {
     try {
-      const mcqQuestions = await Question.find({
+      const mcqCandidates = await Question.find({
         subject: data.subject,
         semester: data.semester,
         type: 'MCQ',
-      }).limit(data.questionCount);
+      }).limit(Math.max(data.questionCount * 5, 100));
+      const seenGroups = new Set<string>();
+      const mcqQuestions = mcqCandidates.filter((question) => {
+        const key = relatedQuestionGroupKey(question);
+        if (seenGroups.has(key)) return false;
+        seenGroups.add(key);
+        return true;
+      }).slice(0, data.questionCount);
 
       if (mcqQuestions.length === 0) {
         throw new Error('No MCQ questions found for this subject');
@@ -182,6 +195,18 @@ export class QuizGenerationService {
       );
 
       if (!quiz) throw new Error('Quiz not found');
+
+      const questionIds = quiz.questions.map((entry) => (entry.questionId as any)?._id).filter(Boolean);
+      const flashcards = await Flashcard.find({ sourceQuestionId: { $in: questionIds }, optionStatus: { $in: ['approved', 'source'] } }).select('sourceQuestionId options correctAnswer').lean();
+      const flashcardByQuestion = new Map(flashcards.map((card) => [String(card.sourceQuestionId), card]));
+      quiz.questions.forEach((entry) => {
+        const question = entry.questionId as any;
+        const flashcard = flashcardByQuestion.get(String(question?._id));
+        if (question && flashcard && (!question.options || question.options.length < 2)) {
+          question.options = flashcard.options;
+          question.correctAnswer = flashcard.correctAnswer;
+        }
+      });
 
       return quiz;
     } catch (error) {
@@ -312,23 +337,22 @@ export class QuizGenerationService {
       if (!quiz || !quiz.questions.some((entry) => entry.questionId.toString() === questionId)) {
         throw new Error('Question is not part of this quiz');
       }
-      if (attempt.answers.some((answer) => answer.questionId.toString() === questionId)) {
-        throw new Error('Question has already been answered');
+      if (Date.now() - attempt.startedAt.getTime() >= Math.max(1, quiz.duration) * 60_000) {
+        await this.submitQuiz(attemptId);
+        return { isCorrect: false, marksObtained: 0, expired: true };
       }
 
-      const question = await Question.findById(questionId);
+      const question = await Question.findById(questionId).lean();
       if (!question) throw new Error('Question not found');
 
-      const isCorrect = selectedAnswer === question.correctAnswer;
+      const flashcard = await Flashcard.findOne({ sourceQuestionId: questionId, optionStatus: { $in: ['approved', 'source'] } }).select('correctAnswer').lean();
+      const isCorrect = selectedAnswer === (question.correctAnswer || flashcard?.correctAnswer);
       const marksObtained = isCorrect ? (question.marks || 10) : 0;
 
-      attempt.answers.push({
-        questionId: questionId as any,
-        selectedAnswer,
-        isCorrect,
-        marksObtained,
-        timeSpent,
-      });
+      const answer = { questionId: questionId as any, selectedAnswer, isCorrect, marksObtained, timeSpent };
+      const existingIndex = attempt.answers.findIndex((entry) => entry.questionId.toString() === questionId);
+      if (existingIndex >= 0) attempt.answers[existingIndex] = answer;
+      else attempt.answers.push(answer);
 
       await attempt.save();
 
@@ -348,6 +372,15 @@ export class QuizGenerationService {
     try {
       const attempt = await QuizAttempt.findById(attemptId);
       if (!attempt) throw new Error('Attempt not found');
+      if (attempt.status !== 'in_progress') {
+        return {
+          score: attempt.totalScore || 0,
+          totalMarks: attempt.totalMarks,
+          percentage: Number(attempt.percentage || 0).toFixed(2),
+          feedback: attempt.feedback || 'This attempt has already been submitted.',
+          totalTime: 0,
+        };
+      }
 
       // Calculate total score and percentage
       const totalScore = attempt.answers.reduce(

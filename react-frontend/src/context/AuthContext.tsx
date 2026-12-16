@@ -1,6 +1,8 @@
 import { ReactNode, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '@/lib/api';
 import { User } from '@/types';
+import { Locale } from '@/i18n';
+import { useLocale } from '@/context/LocaleContext';
 
 const TOKEN_KEY = 'llb_access_token';
 
@@ -8,7 +10,8 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string, turnstileToken: string) => Promise<User>;
-  register: (name: string, email: string, password: string, turnstileToken: string) => Promise<User>;
+  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) => Promise<User>;
+  updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -20,6 +23,7 @@ function saveSession(user: User, token: string): User {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { setLocale } = useLocale();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -31,10 +35,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     authApi.me()
-      .then((response) => setUser(response.data.user))
+      .then((response) => {
+        setUser(response.data.user);
+        if (response.data.user.examLanguage) setLocale(response.data.user.examLanguage);
+      })
       .catch(() => localStorage.removeItem(TOKEN_KEY))
       .finally(() => setLoading(false));
-  }, []);
+  }, [setLocale]);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,
@@ -43,13 +50,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await authApi.login(email, password, turnstileToken);
       const sessionUser = saveSession(response.data.user, response.data.token);
       setUser(sessionUser);
+      if (sessionUser.examLanguage) setLocale(sessionUser.examLanguage);
       return sessionUser;
     },
-    register: async (name, email, password, turnstileToken) => {
-      const response = await authApi.register(name, email, password, turnstileToken);
+    register: async (payload) => {
+      const response = await authApi.register(payload);
       const sessionUser = saveSession(response.data.user, response.data.token);
       setUser(sessionUser);
+      if (sessionUser.examLanguage) setLocale(sessionUser.examLanguage);
       return sessionUser;
+    },
+    updatePreferences: async (payload) => {
+      const response = await authApi.updatePreferences(payload);
+      const updatedUser = response.data.user as User;
+      setUser(updatedUser);
+      if (updatedUser.examLanguage) setLocale(updatedUser.examLanguage);
+      return updatedUser;
     },
     logout: async () => {
       try {
@@ -59,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
       }
     },
-  }), [loading, user]);
+  }), [loading, setLocale, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

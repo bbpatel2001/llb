@@ -1,6 +1,6 @@
 export const LOCALE_STORAGE_KEY = 'llb_locale';
 
-export const supportedLocales = ['en', 'gu'] as const;
+export const supportedLocales = ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'] as const;
 export type Locale = (typeof supportedLocales)[number];
 
 const translations = {
@@ -207,10 +207,10 @@ const translations = {
 export type TranslationKey = keyof typeof translations.en;
 
 export function isLocale(value: string | null): value is Locale {
-  return value === 'en' || value === 'gu';
+  return typeof value === 'string' && (supportedLocales as readonly string[]).includes(value);
 }
 
 export function translate(locale: Locale, key: TranslationKey, variables: Record<string, string | number> = {}): string {
-  const template = translations[locale][key] || translations.en[key];
+  const template = (translations[locale as keyof typeof translations] || translations.en)[key] || translations.en[key];
   return template.replace(/\{(\w+)\}/g, (_match, variable: string) => String(variables[variable] ?? `{${variable}}`));
 }

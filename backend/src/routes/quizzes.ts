@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Quiz, QuizAttempt } from '../models/Quiz';
+import { Question, relatedQuestionGroupKey } from '../models/Question';
+import { Flashcard } from '../models/Flashcard';
 import QuizGenerationService from '../services/quizGenerationService';
 import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
 
@@ -7,6 +9,76 @@ const router = Router();
 
 // Practice tests and their content are available only to signed-in users.
 router.use(authenticate);
+
+function timedQuestionQuery(req: Request): Record<string, unknown> {
+  const query: Record<string, unknown> = {
+    semester: req.user!.llbSemester || 1,
+    reviewStatus: { $ne: 'rejected' },
+  };
+  const university = req.user!.university || '';
+  if (university) {
+    const escaped = university.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query['source.university'] = { $regex: escaped === 'Gujarat University' ? '^(GU|Gujarat University)$' : `^${escaped}$`, $options: 'i' };
+  }
+  return query;
+}
+
+async function getTimedQuestions(req: Request) {
+  const questions = await Question.find(timedQuestionQuery(req)).select('_id subject marks options correctAnswer relatedQuestionIds').lean();
+  const questionIds = questions.map((question) => question._id);
+  const flashcards = await Flashcard.find({ sourceQuestionId: { $in: questionIds }, optionStatus: { $in: ['approved', 'source'] }, correctAnswer: { $exists: true, $nin: [null, ''] } }).select('sourceQuestionId options correctAnswer').lean();
+  const flashcardByQuestion = new Map(flashcards.map((card) => [String(card.sourceQuestionId), card]));
+  const answerable = questions.filter((question) => {
+    const card = flashcardByQuestion.get(String(question._id));
+    const options = question.options?.length ? question.options : card?.options;
+    const correctAnswer = question.correctAnswer || card?.correctAnswer;
+    return Boolean(options && options.length >= 2 && correctAnswer);
+  });
+  const seenGroups = new Set<string>();
+  return answerable.filter((question) => {
+    const key = relatedQuestionGroupKey(question);
+    if (seenGroups.has(key)) return false;
+    seenGroups.add(key);
+    return true;
+  });
+}
+
+router.get('/timed/availability', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const available = (await getTimedQuestions(req)).length;
+    return res.json({ available, minimumRequired: 5, canStart: available >= 5, semester: req.user!.llbSemester || 1, university: req.user!.university || '' });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+/** Create a student-accessible timed exam from the current semester question bank. */
+router.post('/timed', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const requestedCount = Math.min(Math.max(Number(req.body.questionCount) || 20, 5), 50);
+    const semester = req.user!.llbSemester || 1;
+    const university = req.user!.university || '';
+    const questions = (await getTimedQuestions(req)).slice(0, requestedCount);
+    if (questions.length < 5) return res.status(400).json({ error: `Only ${questions.length} answerable MCQ questions are available for Semester ${semester}.` });
+    const subject = questions.every((question) => question.subject === questions[0].subject) ? questions[0].subject : 'Mixed subjects';
+    const quiz = await QuizGenerationService.createQuiz({
+      title: `${university || 'LLB'} Semester ${semester} Timed Exam`,
+      description: 'A timed practice exam generated from your current semester question bank.',
+      subject,
+      semester,
+      difficulty: 'intermediate',
+      questionIds: questions.map((question) => String(question._id)),
+      createdBy: req.user!.id,
+      isPaid: false,
+      visibility: 'private',
+      tags: ['timed-exam', 'personalized'],
+      duration: Math.max(15, Math.ceil(questions.length * 1.5)),
+    });
+    return res.status(201).json({ success: true, quiz, questionCount: questions.length, duration: quiz.duration });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
 
 async function assertAttemptOwnership(req: Request, res: Response, attemptId: string): Promise<boolean> {
   const attempt = await QuizAttempt.findOne({ _id: attemptId, userId: req.user!.id }).select('_id').lean();

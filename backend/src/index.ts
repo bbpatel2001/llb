@@ -124,11 +124,15 @@ app.get("/api", (_req: Request, res: Response) => {
 // Get all papers
 app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
   try {
-    const { semester, subject, skip = 0, limit = 20 } = req.query;
+    const { semester, subject, university, skip = 0, limit = 20 } = req.query;
     
     const query: any = { fileName: { $not: /^semester1-syllabus-working-blueprint/i } };
     if (semester) query.semester = parseInt(semester as string);
     if (subject) query.subject = subject as string;
+    if (university) {
+      const value = String(university).trim();
+      query.university = { $regex: `^${escapeRegex(value === 'Gujarat University' ? 'GU' : value)}$`, $options: 'i' };
+    }
 
     const papers = await Paper.find(query)
       .skip(parseInt(skip as string))
@@ -198,7 +202,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
 // Get all questions with semester, subject, type, and text filters
 app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   try {
-    const { semester, subject, type, search, skip = 0, limit = 50 } = req.query;
+    const { semester, subject, type, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
     if (semester) {
       const semesterValues = (Array.isArray(semester) ? semester : [semester])
@@ -209,12 +213,21 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       if (semesterValues.length > 1) query.semester = { $in: [...new Set(semesterValues)] };
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
+    if (university) {
+      const universityValue = String(university).trim();
+      query.$or = [
+        { 'source.university': { $regex: `^${escapeRegex(universityValue)}$`, $options: 'i' } },
+        { 'source.university': { $regex: `^${escapeRegex(universityValue === 'Gujarat University' ? 'GU' : 'Gujarat University')}$`, $options: 'i' } },
+      ];
+    }
     if (type) query.type = (type as string).toUpperCase();
     if (search) {
-      query.$or = [
+      query.$and = [{
+        $or: [
         { questionText: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
         { tags: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
-      ];
+        ],
+      }];
     }
     const offset = parseInt(skip as string);
     const pageSize = Math.min(parseInt(limit as string), 100);
@@ -237,6 +250,79 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
     res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort() });
   } catch (error) {
     res.status(500).json({ error: (error as Error).message });
+  }
+});
+
+// Get repeated question groups without requiring the user to open each question.
+app.get("/api/questions/repeated", authenticate, async (req: Request, res: Response) => {
+  try {
+    const { semester, subject, type, limit = 50 } = req.query;
+    const query: any = {
+      ...READABLE_QUESTION_FILTER,
+      relatedQuestionIds: { $exists: true, $ne: [] },
+    };
+    if (semester) {
+      const semesters = String(semester).split(',').map(Number).filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
+      if (semesters.length === 1) query.semester = semesters[0];
+      if (semesters.length > 1) query.semester = { $in: [...new Set(semesters)] };
+    }
+    if (subject) query.subject = { $regex: `^${escapeRegex(String(subject))}$`, $options: "i" };
+    if (type) query.type = String(type).toUpperCase();
+
+    const questions = await Question.find(query)
+      .select('_id questionText questionTextGu questionNumber subject semester marks relatedQuestionIds source paperId')
+      .lean();
+    const byId = new Map(questions.map((question: any) => [String(question._id), question]));
+    const visited = new Set<string>();
+    const groups: any[] = [];
+
+    for (const question of questions as any[]) {
+      const start = String(question._id);
+      if (visited.has(start)) continue;
+      const component: string[] = [];
+      const queue = [start];
+      visited.add(start);
+      while (queue.length) {
+        const current = queue.shift()!;
+        component.push(current);
+        const currentQuestion = byId.get(current) as any;
+        for (const relatedId of currentQuestion?.relatedQuestionIds || []) {
+          const related = String(relatedId);
+          if (byId.has(related) && !visited.has(related)) {
+            visited.add(related);
+            queue.push(related);
+          }
+        }
+      }
+      if (component.length < 2) continue;
+      const members = component.map((id) => byId.get(id)).filter(Boolean) as any[];
+      members.sort((a, b) => Number(b.source?.year || 0) - Number(a.source?.year || 0));
+      const representative = members[0];
+      groups.push({
+        id: component.sort()[0],
+        questionText: representative.questionText,
+        questionTextGu: representative.questionTextGu,
+        subject: representative.subject,
+        semester: representative.semester,
+        marks: representative.marks,
+        repeatCount: members.length,
+        years: [...new Set(members.map((item) => item.source?.year).filter(Boolean))].sort((a, b) => b - a),
+        lastAskedYear: members[0].source?.year || null,
+        questionIds: members.map((item) => String(item._id)),
+        appearances: members.map((item) => ({
+          id: String(item._id),
+          questionNumber: item.questionNumber,
+          year: item.source?.year || null,
+          marks: item.marks,
+        })),
+      });
+    }
+
+    groups.sort((a, b) => b.repeatCount - a.repeatCount || (b.lastAskedYear || 0) - (a.lastAskedYear || 0));
+    const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 100);
+    return res.json({ groups: groups.slice(0, pageSize), total: groups.length });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
   }
 });
 

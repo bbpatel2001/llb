@@ -44,14 +44,27 @@ export interface IFormattedAnswerBlock {
   rows?: string[][];
 }
 
+export interface IAnswerContentStorage {
+  provider: 'r2';
+  key: string;
+  contentType: 'application/json';
+  bytes: number;
+  sha256: string;
+}
+
 export interface IAnswer extends Document {
   questionId: mongoose.Types.ObjectId;
   paperId: mongoose.Types.ObjectId;
   type: 'short' | 'long' | 'standard' | 'mcq' | 'case_study';
   targetMarks?: 5 | 15 | 20 | 25;
   language?: AnswerLanguage;
+  sourceAnswerId?: mongoose.Types.ObjectId;
+  sourceLanguage?: AnswerLanguage;
+  sourceVersion?: number;
+  translationStatus?: 'source' | 'ai_draft' | 'review_required' | 'approved' | 'published' | 'rejected' | 'outdated';
   text: string;
   formattedContent?: IFormattedAnswerBlock[];
+  contentStorage?: IAnswerContentStorage;
   wordCount: number;
   keyPoints: string[];
   casesReferred: ICaseReference[];
@@ -64,6 +77,9 @@ export interface IAnswer extends Document {
   verified: boolean;
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
+  legalStatus?: 'current' | 'review_required' | 'outdated';
+  legalReviewNote?: string;
+  lastVerifiedAt?: Date;
   reviewedAt?: Date;
   reviewedBy?: mongoose.Types.ObjectId;
   ratingAverage?: number;
@@ -140,14 +156,25 @@ const AnswerSchema = new Schema<IAnswer>(
     targetMarks: { type: Number, enum: [5, 15, 20, 25], index: true },
     language: {
       type: String,
-      enum: ['en', 'gu'],
+      enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'],
       default: 'en',
       index: true,
     },
+    sourceAnswerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Answer', index: true },
+    sourceLanguage: { type: String, enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'] },
+    sourceVersion: { type: Number, default: 1 },
+    translationStatus: { type: String, enum: ['source', 'ai_draft', 'review_required', 'approved', 'published', 'rejected', 'outdated'], default: 'source', index: true },
     text: {
       type: String,
     },
     formattedContent: { type: Schema.Types.Mixed },
+    contentStorage: {
+      provider: { type: String, enum: ['r2'] },
+      key: String,
+      contentType: String,
+      bytes: Number,
+      sha256: String,
+    },
     wordCount: {
       type: Number,
       default: 0,
@@ -194,6 +221,9 @@ const AnswerSchema = new Schema<IAnswer>(
       index: true,
     },
     reviewNotes: String,
+    legalStatus: { type: String, enum: ['current', 'review_required', 'outdated'], default: 'review_required', index: true },
+    legalReviewNote: String,
+    lastVerifiedAt: Date,
     reviewedAt: Date,
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     ratingAverage: { type: Number, min: 0, max: 5, default: 0 },

@@ -47,6 +47,7 @@ export interface Question {
   paper?: Pick<Paper, 'title' | 'year' | 'examMonth' | 'university' | 'fileName'>;
   relatedQuestions?: Array<Pick<Question, '_id' | 'questionNumber' | 'questionText' | 'questionTextGu' | 'marks' | 'subject' | 'paperId'> & { paper?: Pick<Paper, 'title' | 'year' | 'examMonth' | 'university'> | null }>;
   reviewStatus?: 'draft' | 'published' | 'rejected' | 'review_required';
+  answerQualityFlags?: string[];
 }
 
 /**
@@ -79,10 +80,16 @@ export interface Answer {
   writingGuide?: AnswerWritingGuide;
   difficulty?: 'easy' | 'medium' | 'hard';
   metadata?: Record<string, unknown>;
-  language?: 'en' | 'gu';
+  language?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   formattedContent?: Array<{ type: 'heading' | 'paragraph' | 'bold' | 'line' | 'table'; text?: string; rows?: string[][] }>;
+  contentStorage?: { provider: 'r2'; key?: string; contentType?: string; bytes?: number; sha256?: string };
   reviewStatus?: 'approved' | 'review_required';
   reviewNotes?: string;
+  verified?: boolean;
+  legalStatus?: 'current' | 'review_required' | 'outdated';
+  legalReviewNote?: string;
+  lastVerifiedAt?: string;
+  sources?: Array<{ type: string; title: string; author?: string; year?: number }>;
   ratingAverage?: number;
   ratingCount?: number;
   createdAt: string;
@@ -137,6 +144,9 @@ export interface User {
   name: string;
   role: 'student' | 'instructor' | 'admin';
   verified: boolean;
+  university?: string;
+  llbSemester?: number;
+  examLanguage?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   createdAt?: string;
 }
 

@@ -1,12 +1,16 @@
 import jwt from 'jsonwebtoken';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { User, UserRole } from '../models/User';
+import { AnswerLanguage } from '../config/languages';
 
 export interface AuthenticatedUser {
   id: string;
   name: string;
   email: string;
   role: UserRole;
+  university: string;
+  llbSemester: number;
+  examLanguage: AnswerLanguage;
 }
 
 declare global {
@@ -56,7 +60,7 @@ export const authenticate: RequestHandler = async (
       return;
     }
 
-    const user = await User.findById(decoded.sub).select('_id name email role active').lean();
+    const user = await User.findById(decoded.sub).select('_id name email role active university llbSemester examLanguage').lean();
     if (!user || !user.active) {
       res.status(401).json({ error: 'User account is unavailable' });
       return;
@@ -67,6 +71,9 @@ export const authenticate: RequestHandler = async (
       name: user.name,
       email: user.email,
       role: user.role,
+      university: user.university || '',
+      llbSemester: user.llbSemester || 1,
+      examLanguage: user.examLanguage || 'en',
     };
     next();
   } catch (error) {

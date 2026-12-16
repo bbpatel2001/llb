@@ -53,8 +53,9 @@ const api = ApiClient.getInstance();
  * Authentication API
  */
 export const authApi = {
-  register: (name: string, email: string, password: string, turnstileToken: string) =>
-    api.post('/api/auth/register', { name, email, password, turnstileToken }),
+  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
+    api.post('/api/auth/register', payload),
+  updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
   login: (email: string, password: string, turnstileToken: string) =>
     api.post('/api/auth/login', { email, password, turnstileToken }),
   me: () => api.get('/api/auth/me'),
@@ -64,7 +65,7 @@ export const authApi = {
 };
 
 export const contactApi = {
-  submit: (payload: { name: string; email: string; category: string; message: string; turnstileToken: string }) => api.post('/api/contact', payload),
+  submit: (payload: { name: string; email: string; category: string; message: string; turnstileToken: string; questionId?: string }) => api.post('/api/contact', payload),
 };
 
 /**
@@ -93,6 +94,8 @@ export const caseLawsApi = {
  * Quiz API
  */
 export const quizzesApi = {
+  createTimed: (questionCount = 20) => api.post('/api/quizzes/timed', { questionCount }),
+  timedAvailability: () => api.get('/api/quizzes/timed/availability'),
   getAll: (params: { subject?: string; semester?: number; difficulty?: string; skip?: number; limit?: number } = {}) =>
     api.get('/api/quizzes', { params }),
   getById: (quizId: string) => api.get(`/api/quizzes/${quizId}`),
@@ -109,12 +112,13 @@ export const quizzesApi = {
  * Papers API
  */
 export const papersApi = {
-  getAll: (skip = 0, limit = 20, semester?: number, subject?: string) => {
+  getAll: (skip = 0, limit = 20, semester?: number, subject?: string, university?: string) => {
     const params = new URLSearchParams();
     params.append('skip', skip.toString());
     params.append('limit', limit.toString());
     if (semester) params.append('semester', semester.toString());
     if (subject) params.append('subject', subject);
+    if (university) params.append('university', university);
     return api.get(`/api/papers?${params.toString()}`);
   },
   getById: (id: string) => api.get(`/api/papers/${id}`),
@@ -124,7 +128,7 @@ export const papersApi = {
  * Questions API
  */
 export const questionsApi = {
-  getAll: (params: { semester?: string; subject?: string; type?: string; search?: string; skip?: number; limit?: number } = {}) =>
+  getAll: (params: { semester?: string; subject?: string; type?: string; search?: string; university?: string; skip?: number; limit?: number } = {}) =>
     api.get('/api/questions', { params }),
   getBySemester: (semester: number, skip = 0, limit = 50, subject?: string, type?: string) =>
     api.get(`/api/questions/semester/${semester}`, { params: { skip, limit, subject, type } }),
@@ -132,6 +136,8 @@ export const questionsApi = {
   getByPaper: (paperId: string, skip = 0, limit = 100) =>
     api.get(`/api/papers/${paperId}/questions`, { params: { skip, limit } }),
   getFilters: () => api.get('/api/questions/filters'),
+  getRepeated: (params: { semester?: string; subject?: string; type?: string; limit?: number } = {}) =>
+    api.get('/api/questions/repeated', { params }),
 };
 
 /**
@@ -151,7 +157,8 @@ export const answersApi = {
   getRatings: (answerId: string) => api.get(`/api/answers/${answerId}/ratings`),
   getPrivateReviews: (answerId: string) => api.get(`/api/answers/${answerId}/ratings/reviews`),
   rate: (answerId: string, rating: number, comment?: string) => api.post(`/api/answers/${answerId}/ratings`, { rating, comment }),
-  verify: (answerId: string, data: { verified: boolean; qualityScore?: number; reviewStatus: 'approved' | 'review_required'; reviewNotes?: string }) => api.patch(`/api/answers/${answerId}/verify`, data),
+  verify: (answerId: string, data: { verified: boolean; qualityScore?: number; reviewStatus: 'approved' | 'review_required'; reviewNotes?: string; legalStatus?: 'current' | 'review_required' | 'outdated'; legalReviewNote?: string; lastVerifiedAt?: string }) => api.patch(`/api/answers/${answerId}/verify`, data),
+  update: (answerId: string, payload: Record<string, unknown>) => api.patch(`/api/answers/${answerId}`, payload),
 };
 
 /**
@@ -187,6 +194,7 @@ export default api;
  * Authenticated study state API
  */
 export const studyApi = {
+  getDashboard: () => api.get('/api/study/dashboard'),
   getSummary: () => api.get('/api/study/summary'),
   getProgress: (targetType?: string, targetId?: string) => api.get('/api/study/progress', { params: { targetType, targetId } }),
   updateProgress: (targetType: string, targetId: string, payload: { viewedIncrement?: number; answeredIncrement?: number; correctIncrement?: number; completedIncrement?: number; timeSpentSeconds?: number; completed?: boolean }) =>
@@ -208,6 +216,8 @@ export const studyApi = {
 
 export const adminDashboardApi = {
   getOverview: () => api.get('/api/admin/overview'),
+  getR2Questions: (limit = 100) => api.get('/api/admin/r2/questions', { params: { limit } }),
+  getAnswerQualityQuestions: (skip = 0, limit = 100) => api.get('/api/admin/answer-quality/questions', { params: { skip, limit } }),
 };
 
 /**
@@ -228,6 +238,11 @@ export const adminApi = {
   getFlashcardDeck: (deckId: string, limit = 200) =>
     api.get(`/api/admin/flashcards/deck/${deckId}`, { params: { limit } }),
   createFormattedAnswer: (payload: Record<string, unknown>) => api.post('/api/admin/formatted-answers', payload),
+  getQuestionTranslations: (questionId: string) => api.get(`/api/admin/questions/${questionId}/translations`),
+  getQuestionAnswerQuality: (questionId: string) => api.get(`/api/admin/questions/${questionId}/answer-quality`),
+  updateQuestion: (questionId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/questions/${questionId}`, payload),
+  updateRelatedQuestions: (questionId: string, relatedQuestionIds: string[]) => api.put(`/api/admin/questions/${questionId}/related`, { relatedQuestionIds }),
+  translateQuestion: (questionId: string, languages: string[]) => api.post(`/api/admin/questions/${questionId}/translations`, { languages }, { timeout: 120000 }),
 };
 
 /**

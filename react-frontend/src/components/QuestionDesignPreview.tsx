@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Answer, Question } from '@/types';
+import { AdminQuestionEditor } from './AdminQuestionEditor';
+import { AnswerReviewPanel } from './Answers/AnswerReviewPanel';
+import { AdminRelatedQuestionsPanel } from './AdminRelatedQuestionsPanel';
+import { AdminTranslationPanel } from './Answers/AdminTranslationPanel';
+import { QuestionSuggestionPanel } from './QuestionSuggestionPanel';
+import { StudyActions } from './StudyActions';
+import { User } from '@/types';
+
+type AnswerMarkBand = '5' | '15' | '20-25';
+
+function answerText(answer: Answer): string {
+  return (answer.text || answer.answer || answer.writingGuide?.modelAnswer || '').replace(/\r/g, '').trim();
+}
+
+function answerParagraphs(answer: Answer): string[] {
+  return answerText(answer).split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
+}
+
+function isTopicHeading(value: string): boolean {
+  return value.split('\n').length === 1
+    && value.length <= 110
+    && /^(?:\d+(?:\.\d+)*[.)]?\s+|(?:પ્રસ્તાવના|નિષ્કર્ષ|પરિચય|સંદર્ભસૂચિ)\s*$)/i.test(value.trim());
+}
+
+function bandAnswer(answers: Answer[], band: AnswerMarkBand): Answer | undefined {
+  if (band === '5') return answers.find((a) => a.type === 'short' && a.targetMarks === 5) || answers.find((a) => a.type === 'short');
+  if (band === '15') return answers.find((a) => a.type === 'long' && a.targetMarks === 15) || answers.find((a) => a.type === 'long' && a.targetMarks == null);
+  return answers.find((a) => a.type === 'long' && (a.targetMarks === 20 || a.targetMarks === 25)) || answers.find((a) => a.type === 'long');
+}
+
+export function QuestionDesignPreview({
+  question,
+  answers,
+  locale,
+  isAdmin,
+  languageFallback,
+  onQuestionChanged,
+  onAnswersChanged,
+  questionId,
+  user,
+  preparing,
+  onPrepareAnswer,
+  onRelatedQuestionsChanged,
+}: {
+  question: Question;
+  answers: Answer[];
+  locale: string;
+  isAdmin: boolean;
+  languageFallback: boolean;
+  onQuestionChanged: (question: Question) => void;
+  onAnswersChanged: (answers: Answer[]) => void;
+  questionId: string;
+  user?: User | null;
+  preparing: boolean;
+  onPrepareAnswer: (kind: 'short' | 'long') => void;
+  onRelatedQuestionsChanged: (relatedQuestions: NonNullable<Question['relatedQuestions']>) => void;
+}) {
+  const [band, setBand] = useState<AnswerMarkBand>('20-25');
+  const isGujarati = locale === 'gu';
+  const answer = bandAnswer(answers, band);
+  const related = question.relatedQuestions || [];
+  const text = isGujarati ? (question.questionTextGu || question.questionText) : question.questionText;
+  const monthNames: Record<string, string> = isGujarati
+    ? { January: 'જાન્યુઆરી', February: 'ફેબ્રુઆરી', March: 'માર્ચ', April: 'એપ્રિલ', May: 'મે', June: 'જૂન', July: 'જુલાઈ', August: 'ઑગસ્ટ', September: 'સપ્ટેમ્બર', October: 'ઑક્ટોબર', November: 'નવેમ્બર', December: 'ડિસેમ્બર' }
+    : {};
+  const occurrenceLabel = (item: { paper?: { examMonth?: string; year?: number } | null }) => {
+    if (!item.paper?.year) return '';
+    const month = item.paper.examMonth || '';
+    return `${isGujarati ? monthNames[month] || month : month.slice(0, 3)}-${item.paper.year}`;
+  };
+  const examOccurrences = Array.from(new Set([occurrenceLabel(question), ...related.map(occurrenceLabel)].filter(Boolean)));
+  const examYears = Array.from(new Set(examOccurrences.map((occurrence) => occurrence.match(/\d{4}/)?.[0]).filter(Boolean)));
+  const sections = isGujarati
+    ? ['પ્રસ્તાવના', 'કાયદાકીય જોગવાઈઓ', 'યોજના અને પ્રક્રિયા', 'વ્યવહારુ ઉદાહરણ', 'મર્યાદાઓ', 'નિષ્કર્ષ']
+    : ['Introduction', 'Legal provisions', 'Scheme and procedure', 'Practical example', 'Limitations', 'Conclusion'];
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-800">{isGujarati ? 'વિસ્તૃત જવાબ' : 'Long answer'}</span>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{question.marks} {isGujarati ? 'ગુણ' : 'marks'}</span>
+            {isAdmin && <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">ADMIN DESIGN PREVIEW</span>}
+          </div>
+          <span className="text-xs text-slate-500">{isGujarati ? 'પ્રશ્ન-વિશિષ્ટ જવાબ' : 'Question-specific answer'}</span>
+        </div>
+        <h1 className="mt-4 max-w-4xl break-words text-xl font-bold leading-relaxed text-slate-950 sm:text-2xl">{isGujarati ? 'પ્રશ્ન' : 'Question'} {question.questionNumber}{text ? ` : ${text}` : ''}</h1>
+        <p className="mt-2 text-sm text-slate-600">{isGujarati ? 'સેમેસ્ટર' : 'Semester'} {question.semester} · {question.subject}</p>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+          <span className="rounded-full bg-indigo-50 px-3 py-1 text-indigo-800">{isGujarati ? 'યુનિવર્સિટી' : 'University'}: {question.paper?.university || 'GU'}</span>
+          {question.paper?.year && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{isGujarati ? 'પરીક્ષા' : 'Exam'}: {isGujarati ? monthNames[question.paper.examMonth || ''] || question.paper.examMonth : question.paper.examMonth || ''} {question.paper.year}</span>}
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800">{isGujarati ? `${examOccurrences.length} વખત પૂછાયો · વર્ષ: ${examYears.join(', ')}` : `Asked ${examOccurrences.length} times · Years: ${examYears.join(', ')}`}</span>
+        </div>
+        {examOccurrences.length > 0 && <p className="mt-3 text-sm font-semibold text-indigo-800">{isGujarati ? 'પૂછાયેલા પરીક્ષા સત્રો:' : 'Exam occurrences:'} {examOccurrences.join(', ')}</p>}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <main className="min-w-0 space-y-5">
+          <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-blue-800">{isGujarati ? 'ઝડપી સારાંશ' : 'Quick overview'}</p>
+                <p className="mt-1 text-sm text-blue-950">{isGujarati ? 'ગુણ પ્રમાણે જવાબ પસંદ કરો અને સ્પષ્ટ વિભાગોમાં વાંચો.' : 'Choose the mark band and read the answer through clear sections.'}</p>
+              </div>
+              <div className="flex w-full overflow-x-auto rounded-lg bg-white p-1 shadow-sm sm:w-auto" role="tablist" aria-label="Answer length">
+                {(['5', '15', '20-25'] as AnswerMarkBand[]).map((item) => (
+                  <button key={item} type="button" onClick={() => setBand(item)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-semibold ${band === item ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+                    {item === '20-25' ? '20/25' : item} {isGujarati ? 'ગુણ' : 'marks'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {languageFallback && isGujarati && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">ગુજરાતી જવાબ ઉપલબ્ધ નથી; English જવાબ દર્શાવવામાં આવ્યો છે.</div>}
+
+          {answer ? (
+            <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{isGujarati ? 'સંપૂર્ણ જવાબ' : 'Complete answer'}</p>
+                  <h2 className="mt-1 text-lg font-bold text-slate-950">{band === '20-25' ? '20/25' : band} {isGujarati ? 'ગુણનો જવાબ' : 'marks answer'}</h2>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  {answer.wordCount && <span className="rounded-full bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200">{answer.wordCount} {isGujarati ? 'શબ્દો' : 'words'}</span>}
+                  {answer.contentStorage?.provider === 'r2' && <span className="rounded-full bg-indigo-100 px-3 py-1 text-indigo-800">R2</span>}
+                  {answer.verified && <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">{isGujarati ? 'ચકાસેલ' : 'Verified'}</span>}
+                </div>
+              </header>
+              <div className="border-b border-slate-100 px-5 py-4 text-sm leading-7 text-slate-700">{isGujarati ? 'મુખ્ય મુદ્દાઓ અને કાયદાકીય જોગવાઈઓ સાથે પરીક્ષા માટે તૈયાર કરેલો જવાબ.' : 'Exam-ready answer with the key legal provisions and analysis.'}</div>
+              <div className="space-y-4 px-5 py-6 text-[1.02rem] leading-8 text-slate-800 sm:px-8">
+                {answerParagraphs(answer).map((paragraph, index) => isTopicHeading(paragraph)
+                  ? <h3 key={index} className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
+                  : <p key={index}>{paragraph}</p>)}
+              </div>
+              <div className="px-5 pb-5 sm:px-8">
+                <AnswerReviewPanel answer={answer} onAnswerUpdated={(updatedAnswer) => onAnswersChanged(answers.map((item) => item._id === updatedAnswer._id ? updatedAnswer : item))} />
+              </div>
+            </article>
+          ) : <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center text-amber-900">
+            <p>{isGujarati ? 'આ ગુણ માટે જવાબ ઉપલબ્ધ નથી.' : 'No answer is available for this mark band.'}</p>
+            {((band === '5' && (question.marks || 0) <= 5) || (band !== '5' && (question.marks || 0) > 5)) && (
+              <button type="button" disabled={preparing} onClick={() => onPrepareAnswer(band === '5' ? 'short' : 'long')} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                {preparing ? (isGujarati ? 'જવાબ તૈયાર થઈ રહ્યો છે…' : 'Preparing answer…') : (isGujarati ? 'જવાબ તૈયાર કરો' : 'Prepare answer')}
+              </button>
+            )}
+          </div>}
+        </main>
+
+        <aside className="space-y-5 lg:sticky lg:top-5 lg:self-start">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="text-sm font-bold text-slate-950">{isGujarati ? 'આ જવાબમાં' : 'In this answer'}</h2>
+            <div className="mt-3 space-y-2 text-sm text-slate-700">{sections.map((section, index) => <div key={section} className="flex gap-2"><span className="font-bold text-blue-600">{index + 1}.</span><span>{section}</span></div>)}</div>
+          </section>
+          <section className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
+            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-indigo-950">{isGujarati ? 'સંબંધિત પરીક્ષા પ્રશ્નો' : 'Related exam questions'}</h2><span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-indigo-800">{related.length}</span></div>
+            <p className="mt-2 text-xs leading-5 text-indigo-900">{isGujarati ? 'સંબંધિત પ્રશ્નો સમાન જવાબ ધરાવે તે જરૂરી નથી.' : 'Related questions do not automatically share the same answer.'}</p>
+            <div className="mt-3 space-y-2">{related.map((item) => <Link key={item._id} to={`/questions/${item._id}`} className="block rounded-lg bg-white p-3 text-xs font-semibold text-indigo-900 ring-1 ring-indigo-100 hover:ring-indigo-400">{item.questionNumber} · {item.paper?.year}<br />{isGujarati ? item.questionTextGu || item.questionText : item.questionText}</Link>)}</div>
+          </section>
+        </aside>
+      </div>
+
+      <StudyActions targetType="question" targetId={question._id} />
+      {user && !isAdmin && <QuestionSuggestionPanel questionId={questionId} user={user} />}
+      <AdminTranslationPanel questionId={questionId} />
+      {isAdmin && (
+        <>
+          <AdminRelatedQuestionsPanel question={question} onChanged={onRelatedQuestionsChanged} />
+          <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-amber-900">Admin-only controls</p><p className="mt-1 text-sm text-amber-950">Edit the question, metadata, answer content, or review status below.</p><div className="mt-3"><AdminQuestionEditor question={question} answers={answers} onQuestionChanged={onQuestionChanged} onAnswersChanged={onAnswersChanged} /></div></section>
+        </>
+      )}
+    </div>
+  );
+}
