@@ -12,6 +12,8 @@ function FormattedAnswer({ text }: { text: string }) {
         const isHeading = lines.length === 1 && (
           /^#{1,4}\s/.test(first) ||
           /^\d+(?:\.\d+)*[.)]?\s+[^.!?]{2,100}$/.test(first) ||
+          /^(?:[૧૨૩૪૫૬૭૮૯૦]+|\d+)(?:\.\d+)*[.)]?\s+[^.!?]{2,120}$/.test(first) ||
+          /^(?:પ્રસ્તાવના|પરિચય|મુખ્ય મુદ્દા?|નિષ્કર્ષ|ઉપસંહાર|સંદર્ભો|ભાગ|પ્રશ્ન)\b/i.test(first) ||
           (/^[A-Z][A-Z\s:&()'’-]{4,}$/.test(first) && first.length < 120)
         );
         if (isHeading) {
