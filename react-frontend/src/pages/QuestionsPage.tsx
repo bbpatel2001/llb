@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LoadingSpinner, ErrorMessage, QuestionList } from '@/components';
 import { questionsApi } from '@/lib/api';
 import { Question } from '@/types';
@@ -95,7 +96,7 @@ export function QuestionsPage() {
           {repeatedQuestions.slice(0, view === 'probable' ? 10 : undefined).map((question, index) => <article key={question.id} className="rounded-lg bg-white p-5 shadow">
             <div className="flex flex-wrap items-center justify-between gap-3"><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Asked {question.repeatCount} times</span><span className="text-sm text-gray-500">{question.subject} · Semester {question.semester} · {question.marks} marks</span></div>
             <p className="mt-3 font-medium text-gray-900">{view === 'probable' && <span className="mr-2 text-primary-700">Q{index + 1}.</span>}{question.questionText}</p>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-sm text-gray-500">Years: {question.years.join(', ')}{question.lastAskedYear ? ` · Last asked ${question.lastAskedYear}` : ''}</span><div className="flex flex-wrap gap-3">{question.questionIds.map((id, index) => <a key={id} href={`/questions/${id}`} className="text-sm font-medium text-primary-700 hover:underline">View {question.years[index] || 'paper'}</a>)}</div></div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-sm text-gray-500">Years: {question.years.join(', ')}{question.lastAskedYear ? ` · Last asked ${question.lastAskedYear}` : ''}</span><div className="flex flex-wrap gap-3">{question.questionIds.map((id, index) => <Link key={id} to={`/questions/${id}`} className="text-sm font-medium text-primary-700 hover:underline">Read {question.years[index] ? `${question.years[index]} answer` : 'answer'}</Link>)}</div></div>
           </article>)}
         </div>}
       </> : <>

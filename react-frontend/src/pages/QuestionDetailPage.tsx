@@ -9,6 +9,7 @@ import { AdminTranslationPanel } from '@/components/Answers/AdminTranslationPane
 import { AdminRelatedQuestionsPanel } from '@/components/AdminRelatedQuestionsPanel';
 import { AdminQuestionEditor } from '@/components/AdminQuestionEditor';
 import { QuestionSuggestionPanel } from '@/components/QuestionSuggestionPanel';
+import { QuestionDesignPreview } from '@/components/QuestionDesignPreview';
 import { formatMarks, getErrorMessage } from '@/lib/utils';
 import { useLocale } from '@/context/LocaleContext';
 import { useAuth } from '@/context/AuthContext';
@@ -80,11 +81,12 @@ function FormattedAnswer({ text }: { text: string }) {
 
 function FormattedBlocks({ blocks }: { blocks: NonNullable<Answer['formattedContent']> }) {
   return <div className="space-y-4">{blocks.map((block, index) => {
+    const blockText = block.text?.replace(/^#{1,6}\s+/, '') || '';
     if (block.type === 'line') return <hr key={index} className="my-5 border-gray-200" />;
     if (block.type === 'table') return <div key={index} className="overflow-x-auto"><table className="min-w-full border-collapse border border-gray-300 text-sm"><thead><tr>{(block.rows?.[0] || []).map((cell, cellIndex) => <th key={cellIndex} className="border border-gray-300 bg-gray-100 p-3 text-left font-semibold">{cell.replace(/\*\*(.*?)\*\*/g, '$1')}</th>)}</tr></thead><tbody>{(block.rows || []).slice(1).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex} className="border border-gray-300 p-3 align-top">{cell.replace(/\*\*(.*?)\*\*/g, '$1')}</td>)}</tr>)}</tbody></table></div>;
-    if (block.type === 'heading') return <h3 key={index} className="pt-2 text-lg font-bold text-gray-900">{block.text}</h3>;
-    if (block.type === 'bold') return <p key={index} className="leading-8 font-bold text-gray-800">{block.text}</p>;
-    return <p key={index} className="leading-8 text-gray-700">{block.text}</p>;
+    if (block.type === 'heading') return <h3 key={index} className="pt-2 text-lg font-bold text-gray-900">{blockText}</h3>;
+    if (block.type === 'bold') return <p key={index} className="leading-8 font-bold text-gray-800">{blockText}</p>;
+    return <p key={index} className="leading-8 text-gray-700">{blockText}</p>;
   })}</div>;
 }
 
@@ -346,6 +348,23 @@ export function QuestionDetailPage() {
       </div>
     );
   }
+
+  if (questionId) return (
+    <QuestionDesignPreview
+      question={question}
+      answers={answers}
+      locale={locale}
+      isAdmin={user?.role === 'admin'}
+      languageFallback={languageFallback}
+      onQuestionChanged={(updatedQuestion) => setQuestion(updatedQuestion)}
+      onAnswersChanged={setAnswers}
+      questionId={questionId || question._id}
+      user={user}
+      preparing={preparing}
+      onPrepareAnswer={prepareAnswer}
+      onRelatedQuestionsChanged={(relatedQuestions) => setQuestion((current) => current ? { ...current, relatedQuestions } : current)}
+    />
+  );
 
   const shortAnswer = answers.find((answer) => answer.type === 'short' && answer.targetMarks === 5)
     || answers.find((answer) => answer.type === 'short');
@@ -746,7 +765,7 @@ export function QuestionDetailPage() {
                       {/* Main Answer Text */}
                       <div>
                         <h4 className="font-semibold text-gray-900 mb-3 text-sm">{t('completeAnswer')}</h4>
-                        {answer.formattedContent?.length ? <FormattedBlocks blocks={answer.formattedContent} /> : <FormattedAnswer text={normalizeAnswerText(answer.text || answer.writingGuide?.modelAnswer || answer.answer || '')} />}
+                        {answer.formattedContent?.length ? <FormattedBlocks blocks={answer.formattedContent} /> : <FormattedAnswer text={normalizeAnswerText(answer.text || answer.answer || '')} />}
                       </div>
 
                       <AnswerReviewPanel answer={answer} />

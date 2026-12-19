@@ -12,17 +12,23 @@ import { User } from '@/types';
 type AnswerMarkBand = '5' | '15' | '20-25';
 
 function answerText(answer: Answer): string {
-  return (answer.text || answer.answer || answer.writingGuide?.modelAnswer || '').replace(/\r/g, '').trim();
+  return (answer.text || answer.answer || '').replace(/\r/g, '').trim();
 }
 
 function answerParagraphs(answer: Answer): string[] {
-  return answerText(answer).split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  return answerText(answer)
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim().replace(/^#{1,6}\s+/, '').replace(/\*\*(.*?)\*\*/g, '$1'))
+    .filter(Boolean);
 }
 
 function isTopicHeading(value: string): boolean {
-  return value.split('\n').length === 1
-    && value.length <= 110
-    && /^(?:\d+(?:\.\d+)*[.)]?\s+|(?:પ્રસ્તાવના|નિષ્કર્ષ|પરિચય|સંદર્ભસૂચિ)\s*$)/i.test(value.trim());
+  const text = value.trim().replace(/^#{1,6}\s+/, '');
+  if (text.split('\n').length !== 1 || text.length === 0 || text.length > 110) return false;
+  if (/^(?:(?:\d+|[૦૧૨૩૪૫૬૭૮૯]+)(?:\.\d+)*[.)]?\s+|(?:પ્રસ્તાવના|નિષ્કર્ષ|પરિચય|સંદર્ભસૂચિ|આવશ્યક તત્વો|મુખ્ય મુદ્દાઓ|કાયદાકીય જોગવાઈઓ|નોકરી દરમ્યાન થયેલું કાર્ય|નોકરી અને સ્વતંત્ર કોન્ટ્રાક્ટર)\s*$)/i.test(text)) return true;
+  if (/[.!?:;।]$/.test(text) || text.includes(',')) return false;
+  const words = text.split(/\s+/).filter(Boolean);
+  return words.length <= 10 && text.length <= 80;
 }
 
 function bandAnswer(answers: Answer[], band: AnswerMarkBand): Answer | undefined {
@@ -62,6 +68,8 @@ export function QuestionDesignPreview({
   const isGujarati = locale === 'gu';
   const answer = bandAnswer(answers, band);
   const related = question.relatedQuestions || [];
+  const isSharedAnswer = Boolean(answer?.questionId && String(answer.questionId) !== String(question._id));
+  const sharedAnswerQuestion = isSharedAnswer ? related.find((item) => String(item._id) === String(answer?.questionId)) : undefined;
   const text = isGujarati ? (question.questionTextGu || question.questionText) : question.questionText;
   const monthNames: Record<string, string> = isGujarati
     ? { January: 'જાન્યુઆરી', February: 'ફેબ્રુઆરી', March: 'માર્ચ', April: 'એપ્રિલ', May: 'મે', June: 'જૂન', July: 'જુલાઈ', August: 'ઑગસ્ટ', September: 'સપ્ટેમ્બર', October: 'ઑક્ટોબર', November: 'નવેમ્બર', December: 'ડિસેમ્બર' }
@@ -126,11 +134,13 @@ export function QuestionDesignPreview({
                   <h2 className="mt-1 text-lg font-bold text-slate-950">{band === '20-25' ? '20/25' : band} {isGujarati ? 'ગુણનો જવાબ' : 'marks answer'}</h2>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  {isSharedAnswer && <span className="rounded-full bg-purple-100 px-3 py-1 text-purple-800">{isGujarati ? 'સમાન પ્રશ્નનો લિંક કરેલો જવાબ' : 'Shared answer from an equivalent question'}</span>}
                   {answer.wordCount && <span className="rounded-full bg-white px-3 py-1 text-slate-700 ring-1 ring-slate-200">{answer.wordCount} {isGujarati ? 'શબ્દો' : 'words'}</span>}
                   {answer.contentStorage?.provider === 'r2' && <span className="rounded-full bg-indigo-100 px-3 py-1 text-indigo-800">R2</span>}
                   {answer.verified && <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-800">{isGujarati ? 'ચકાસેલ' : 'Verified'}</span>}
                 </div>
               </header>
+              {isSharedAnswer && <div className="border-b border-purple-100 bg-purple-50 px-5 py-3 text-sm text-purple-900 sm:px-8">{isGujarati ? 'આ જ canonical answer સમાન યુનિવર્સિટી પ્રશ્ન સાથે જોડાયેલો છે.' : 'This canonical answer is shared with an equivalent university question.'}{sharedAnswerQuestion && <Link className="ml-1 font-semibold underline" to={`/questions/${sharedAnswerQuestion._id}`}>{isGujarati ? 'મૂળ પ્રશ્ન જુઓ' : 'View linked question'}</Link>}</div>}
               <div className="border-b border-slate-100 px-5 py-4 text-sm leading-7 text-slate-700">{isGujarati ? 'મુખ્ય મુદ્દાઓ અને કાયદાકીય જોગવાઈઓ સાથે પરીક્ષા માટે તૈયાર કરેલો જવાબ.' : 'Exam-ready answer with the key legal provisions and analysis.'}</div>
               <div className="space-y-4 px-5 py-6 text-[1.02rem] leading-8 text-slate-800 sm:px-8">
                 {answerParagraphs(answer).map((paragraph, index) => isTopicHeading(paragraph)
