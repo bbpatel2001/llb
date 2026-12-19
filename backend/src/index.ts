@@ -221,7 +221,14 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       ];
     }
     if (type) query.type = (type as string).toUpperCase();
-    if (label) query.tags = { $regex: `^${escapeRegex(String(label).trim())}$`, $options: "i" };
+    if (label) {
+      const labelValue = String(label).trim();
+      if (labelValue.startsWith('IMP-Dec-26:')) {
+        query.tags = { $all: ['IMP-Dec-26', labelValue.slice('IMP-Dec-26:'.length)] };
+      } else {
+        query.tags = { $regex: `^${escapeRegex(labelValue)}$`, $options: "i" };
+      }
+    }
     if (search) {
       query.$and = [
         ...READABLE_QUESTION_FILTER.$and,
@@ -251,14 +258,26 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
     const rawSubjects = await Question.distinct("subject", { ...READABLE_QUESTION_FILTER, paperId: { $nin: blueprintPapers.map((paper) => paper._id) }, subject: { $nin: [null, ""] } });
     const semester1Subjects = Object.values(SEMESTER1_SUBJECTS).filter((subject) => rawSubjects.includes(subject));
     const subjects = rawSubjects.filter((subject) => !Object.values(SEMESTER1_SUBJECTS).includes(subject as any));
-    const labelStats = await Question.aggregate([
-      { $match: { ...READABLE_QUESTION_FILTER, paperId: { $nin: blueprintPapers.map((paper) => paper._id) } } },
+    const decSubjectStats = await Question.aggregate([
+      { $match: { ...READABLE_QUESTION_FILTER, tags: 'IMP-Dec-26' } },
       { $unwind: '$tags' },
-      { $match: { tags: { $regex: /^IMP/i } } },
+      { $match: { tags: { $in: ['BNS-I', 'BNS-II', 'TORTS', 'CONTRACT', 'LAW-JOURNAL', 'CONSTITUTIONAL-HISTORY'] } } },
       { $group: { _id: '$tags', count: { $sum: 1 } } },
-      { $sort: { count: -1, _id: 1 } },
     ]);
-    res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort(), labels: labelStats.map((item) => ({ value: item._id, count: item.count })) });
+    const collectionLabels: Record<string, string> = {
+      'IMP-Dec-26': 'Important questions · Dec 2026',
+      'BNS-I': 'Criminal Law I · Dec 2026',
+      'BNS-II': 'Criminal Law II · Dec 2026',
+      TORTS: 'Torts · Dec 2026',
+      CONTRACT: 'Contract · Dec 2026',
+      'LAW-JOURNAL': 'Law Journal · Dec 2026',
+      'CONSTITUTIONAL-HISTORY': 'Constitutional History · Dec 2026',
+    };
+    const collections = [
+      { value: 'IMP-Dec-26', count: await Question.countDocuments({ ...READABLE_QUESTION_FILTER, tags: 'IMP-Dec-26' }) },
+      ...decSubjectStats.map((item) => ({ value: `IMP-Dec-26:${item._id}`, count: item.count })),
+    ];
+    res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort(), labels: collections.map((item) => ({ ...item, label: collectionLabels[item.value] || item.value })) });
   } catch (error) {
     sendServerError(res, error);
   }
