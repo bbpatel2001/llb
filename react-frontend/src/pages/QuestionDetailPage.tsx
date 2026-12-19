@@ -26,11 +26,12 @@ function FormattedAnswer({ text }: { text: string }) {
     if (!withoutMarkdown || withoutMarkdown.length > 120 || /[.!?]$/.test(withoutMarkdown)) return false;
     if (/^#{1,4}\s+/.test(line)) return true;
     if (/^[A-Z][A-Z\s:&()'’-]{4,}$/.test(withoutMarkdown)) return true;
+    if (/^(?:પ્રસ્તાવના|પરિચય|મુખ્ય મુદ્દા?|નિષ્કર્ષ|ઉપસંહાર|સંદર્ભો|ભાગ|પ્રશ્ન)\b/i.test(withoutMarkdown)) return true;
     const titleCase = (candidate: string) => candidate.split(/\s+/).every((word) => {
       const plain = word.replace(/^[^A-Za-z]+|[^A-Za-z'’]+$/g, '');
       return !plain || /^[A-Z][A-Za-z'’]*$/.test(plain) || /^(and|or|of|the|to|in|on|for|with|from|as|by|vs)$/i.test(plain);
     });
-    if (/^\d+[.)]\s+/.test(withoutMarkdown)) return !/:/.test(withoutMarkdown) && withoutMarkdown.length < 90 && titleCase(withoutMarkdown.replace(/^\d+[.)]\s+/, ''));
+    if (/^(?:\d+|[૧૨૩૪૫૬૭૮૯૦]+)(?:\.\d+)?[.)]?\s+/.test(withoutMarkdown)) return !/:/.test(withoutMarkdown) && withoutMarkdown.length < 120;
     return /^[A-Z][^.!?]{2,90}$/.test(withoutMarkdown) && withoutMarkdown.split(/\s+/).length <= 12 && titleCase(withoutMarkdown);
   };
   const blocks: string[] = [];

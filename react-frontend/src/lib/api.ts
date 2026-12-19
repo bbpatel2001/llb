@@ -128,7 +128,7 @@ export const papersApi = {
  * Questions API
  */
 export const questionsApi = {
-  getAll: (params: { semester?: string; subject?: string; type?: string; search?: string; university?: string; skip?: number; limit?: number } = {}) =>
+  getAll: (params: { semester?: string; subject?: string; type?: string; label?: string; search?: string; university?: string; skip?: number; limit?: number } = {}) =>
     api.get('/api/questions', { params }),
   getBySemester: (semester: number, skip = 0, limit = 50, subject?: string, type?: string) =>
     api.get(`/api/questions/semester/${semester}`, { params: { skip, limit, subject, type } }),
