@@ -30,6 +30,10 @@ function client(): S3Client {
   return new S3Client({
     region: 'auto',
     endpoint: required('R2_ENDPOINT'),
+    // Cloudflare R2's S3 endpoint is account-scoped. Keep the bucket in the
+    // request path instead of turning it into a bucket subdomain, which can
+    // cause DNS or signature failures with custom R2 endpoints.
+    forcePathStyle: true,
     credentials: {
       accessKeyId: required('R2_ACCESS_KEY_ID'),
       secretAccessKey: required('R2_SECRET_ACCESS_KEY'),
