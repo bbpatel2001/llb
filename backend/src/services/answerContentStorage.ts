@@ -1,6 +1,13 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import crypto from 'node:crypto';
 
+export const PUBLIC_ANSWER_VISIBILITY = {
+  $or: [
+    { translationStatus: { $in: ['source', 'approved', 'published'] } },
+    { translationStatus: { $exists: false } },
+  ],
+};
+
 export interface StoredAnswerContent {
   text: string;
   formattedContent?: unknown;

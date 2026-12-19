@@ -1,10 +1,13 @@
 import { Router, Request, Response } from 'express';
 import { ContentGenerationService } from '../services/contentGenerationService';
 import { Answer } from '../models/Answer';
+import { Question } from '../models/Question';
 import { FlashcardDeck } from '../models/Flashcard';
 import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
 import { authenticate, requireRole } from '../middleware/auth';
+import { parsePagination, sendServerError } from '../middleware/security';
+import { hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY } from '../services/answerContentStorage';
 
 const router = Router();
 
@@ -16,7 +19,7 @@ const router = Router();
  * Generate short answer for a question
  * POST /api/content/answers/generate/short
  */
-router.post('/answers/generate/short', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/answers/generate/short', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.body;
     if (!questionId) {
@@ -26,7 +29,7 @@ router.post('/answers/generate/short', authenticate, async (req: Request, res: R
     const answer = await ContentGenerationService.generateShortAnswer(questionId);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -34,7 +37,7 @@ router.post('/answers/generate/short', authenticate, async (req: Request, res: R
  * Generate long answer for a question
  * POST /api/content/answers/generate/long
  */
-router.post('/answers/generate/long', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/answers/generate/long', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.body;
     if (!questionId) {
@@ -44,7 +47,7 @@ router.post('/answers/generate/long', authenticate, async (req: Request, res: Re
     const answer = await ContentGenerationService.generateLongAnswer(questionId);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -52,17 +55,18 @@ router.post('/answers/generate/long', authenticate, async (req: Request, res: Re
  * Get all answers for a question
  * GET /api/content/answers/:questionId
  */
-router.get('/answers/:questionId', async (req: Request, res: Response): Promise<any> => {
+router.get('/answers/:questionId', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
-    const answers = await Answer.find({ questionId }).sort({ type: 1 });
+    const answers = await Answer.find({ questionId, ...PUBLIC_ANSWER_VISIBILITY }).sort({ type: 1 });
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
     return res.json({
-      answers,
-      count: answers.length,
+      answers: hydratedAnswers,
+      count: hydratedAnswers.length,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -70,25 +74,34 @@ router.get('/answers/:questionId', async (req: Request, res: Response): Promise<
  * Get answers by semester
  * GET /api/content/answers/semester/:semester
  */
-router.get('/answers-by-semester/:semester', async (req: Request, res: Response): Promise<any> => {
+router.get('/answers-by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
+    const semester = parseInt(req.params.semester, 10);
+    if (!Number.isInteger(semester) || semester < 1 || semester > 6) {
+      return res.status(400).json({ error: 'Invalid semester' });
+    }
     const { limit = 50 } = req.query;
     const { subject } = req.query;
 
-    const query: any = {};
-    if (subject) query.subject = subject;
+    const questionFilter: Record<string, unknown> = { semester };
+    if (subject) questionFilter.subject = subject;
+    const questionIds = await Question.find(questionFilter).distinct('_id');
 
+    const query: any = { questionId: { $in: questionIds }, ...PUBLIC_ANSWER_VISIBILITY };
+
+    const { pageSize } = parsePagination(0, limit, 50, 100);
     const answers = await Answer.find(query)
       .populate('questionId')
-      .limit(parseInt(limit as string))
+      .limit(pageSize)
       .sort({ createdAt: -1 });
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
     return res.json({
-      answers,
-      count: answers.length,
+      answers: hydratedAnswers,
+      count: hydratedAnswers.length,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -100,7 +113,7 @@ router.get('/answers-by-semester/:semester', async (req: Request, res: Response)
  * Generate flashcards for a subject/semester
  * POST /api/content/flashcards/generate
  */
-router.post('/flashcards/generate', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/flashcards/generate', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { subject, semester, limit = 1000 } = req.body;
 
@@ -119,7 +132,7 @@ router.post('/flashcards/generate', authenticate, async (req: Request, res: Resp
       ...result,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -135,9 +148,10 @@ router.get('/flashcards/decks', authenticate, async (req: Request, res: Response
     if (subject) query.subject = subject;
     if (semester) query.semester = parseInt(semester as string);
 
+    const { offset, pageSize } = parsePagination(skip, limit, 20, 100);
     const decks = await FlashcardDeck.find(query)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
+      .skip(offset)
+      .limit(pageSize)
       .sort({ createdAt: -1 });
 
     const total = await FlashcardDeck.countDocuments(query);
@@ -145,10 +159,10 @@ router.get('/flashcards/decks', authenticate, async (req: Request, res: Response
     res.json({
       decks,
       total,
-      page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
+      page: Math.floor(offset / pageSize) + 1,
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -161,9 +175,10 @@ router.get('/flashcards/deck/:deckId', authenticate, async (req: Request, res: R
     const { deckId } = req.params;
     const { limit = 500 } = req.query;
 
+    const { pageSize } = parsePagination(0, limit, 500, 500);
     const result = await ContentGenerationService.getFlashcardsByDeck(
       deckId,
-      parseInt(limit as string)
+      pageSize
     );
 
     return res.json({
@@ -173,7 +188,7 @@ router.get('/flashcards/deck/:deckId', authenticate, async (req: Request, res: R
       availableCount: result.availableCount,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -185,7 +200,7 @@ router.get('/flashcards/deck/:deckId', authenticate, async (req: Request, res: R
  * Generate timeline for a topic
  * POST /api/content/timelines/generate
  */
-router.post('/timelines/generate', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/timelines/generate', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { subject, topic } = req.body;
 
@@ -200,7 +215,7 @@ router.post('/timelines/generate', authenticate, async (req: Request, res: Respo
       timeline,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -215,9 +230,10 @@ router.get('/timelines', async (req: Request, res: Response) => {
     const query: any = {};
     if (subject) query.subject = subject;
 
+    const { offset, pageSize } = parsePagination(skip, limit, 20, 100);
     const timelines = await Timeline.find(query)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
+      .skip(offset)
+      .limit(pageSize)
       .sort({ createdAt: -1 });
 
     const total = await Timeline.countDocuments(query);
@@ -225,10 +241,10 @@ router.get('/timelines', async (req: Request, res: Response) => {
     res.json({
       timelines,
       total,
-      page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
+      page: Math.floor(offset / pageSize) + 1,
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -247,7 +263,7 @@ router.get('/timelines/:timelineId', async (req: Request, res: Response): Promis
 
     return res.json(timeline);
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -282,7 +298,7 @@ router.post('/cases', authenticate, requireRole('admin', 'instructor'), async (r
       caseLaw,
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -300,9 +316,10 @@ router.get('/cases', async (req: Request, res: Response) => {
       query.$text = { $search: search as string };
     }
 
+    const { offset, pageSize } = parsePagination(skip, limit, 20, 100);
     const cases = await CaseLaw.find(query)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
+      .skip(offset)
+      .limit(pageSize)
       .sort({ year: -1 });
 
     const total = await CaseLaw.countDocuments(query);
@@ -310,10 +327,10 @@ router.get('/cases', async (req: Request, res: Response) => {
     res.json({
       cases,
       total,
-      page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
+      page: Math.floor(offset / pageSize) + 1,
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -332,7 +349,7 @@ router.get('/cases/:caseId', async (req: Request, res: Response): Promise<any> =
 
     return res.json(caseLaw);
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -360,7 +377,7 @@ router.get('/stats', async (_req: Request, res: Response): Promise<any> => {
       cases: caseCount,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 

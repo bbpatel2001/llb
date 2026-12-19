@@ -6,7 +6,10 @@ interface TurnstileResponse {
 
 export async function verifyTurnstile(req: Request, token: unknown): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return process.env.NODE_ENV !== 'production';
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production' || process.env.NETLIFY === 'true') return false;
+    return true;
+  }
   if (typeof token !== 'string' || token.length < 20 || token.length > 4096) return false;
 
   try {
