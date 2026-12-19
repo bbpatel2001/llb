@@ -21,7 +21,7 @@ import lawMappingRoutes from "./routes/lawMapping";
 import articleRoutes from "./routes/articles";
 import blogRoutes from "./routes/blogs";
 import contactRoutes from "./routes/contact";
-import { requestContext, rateLimit, validatePaginationQuery } from "./middleware/security";
+import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
 import { authenticate } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
 
@@ -146,7 +146,7 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
       page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -179,7 +179,7 @@ app.get("/api/papers/:paperId/questions", authenticate, async (req: Request, res
     }
     return res.json({ questions, total });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -195,7 +195,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
     }
     return res.json(paper);
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -223,12 +223,15 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
     if (type) query.type = (type as string).toUpperCase();
     if (label) query.tags = { $regex: `^${escapeRegex(String(label).trim())}$`, $options: "i" };
     if (search) {
-      query.$and = [{
-        $or: [
-        { questionText: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
-        { tags: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
-        ],
-      }];
+      query.$and = [
+        ...READABLE_QUESTION_FILTER.$and,
+        {
+          $or: [
+            { questionText: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
+            { tags: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
+          ],
+        },
+      ];
     }
     const offset = parseInt(skip as string);
     const pageSize = Math.min(parseInt(limit as string), 100);
@@ -238,7 +241,7 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
     ]);
     return res.json({ questions, total, page: Math.floor(offset / pageSize) + 1 });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -248,9 +251,16 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
     const rawSubjects = await Question.distinct("subject", { ...READABLE_QUESTION_FILTER, paperId: { $nin: blueprintPapers.map((paper) => paper._id) }, subject: { $nin: [null, ""] } });
     const semester1Subjects = Object.values(SEMESTER1_SUBJECTS).filter((subject) => rawSubjects.includes(subject));
     const subjects = rawSubjects.filter((subject) => !Object.values(SEMESTER1_SUBJECTS).includes(subject as any));
-    res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort() });
+    const labelStats = await Question.aggregate([
+      { $match: { ...READABLE_QUESTION_FILTER, paperId: { $nin: blueprintPapers.map((paper) => paper._id) } } },
+      { $unwind: '$tags' },
+      { $match: { tags: { $regex: /^IMP/i } } },
+      { $group: { _id: '$tags', count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+    ]);
+    res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort(), labels: labelStats.map((item) => ({ value: item._id, count: item.count })) });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -323,7 +333,7 @@ app.get("/api/questions/repeated", authenticate, async (req: Request, res: Respo
     const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 100);
     return res.json({ groups: groups.slice(0, pageSize), total: groups.length });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -349,7 +359,7 @@ app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Re
     const related = relatedQuestions.map((item: any) => ({ ...item, paper: relatedPaperMap.get(String(item.paperId)) || null }));
     return res.json({ question: { ...question, paper, relatedQuestions: related } });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -376,7 +386,7 @@ app.get("/api/questions/semester/:semester", authenticate, async (req: Request, 
       semester: parseInt(semester),
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
@@ -411,7 +421,7 @@ app.get("/api/stats", async (_req: Request, res: Response) => {
       bySubject: Object.fromEntries(bySubject.map((x: any) => [x._id, x.count])),
     });
   } catch (error) {
-    res.status(500).json({ error: (error as Error).message });
+    sendServerError(res, error);
   }
 });
 
