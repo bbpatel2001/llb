@@ -90,6 +90,17 @@ export function QuestionDesignPreview({
   const sections = isGujarati
     ? ['પ્રસ્તાવના', 'કાયદાકીય જોગવાઈઓ', 'યોજના અને પ્રક્રિયા', 'વ્યવહારુ ઉદાહરણ', 'મર્યાદાઓ', 'નિષ્કર્ષ']
     : ['Introduction', 'Legal provisions', 'Scheme and procedure', 'Practical example', 'Limitations', 'Conclusion'];
+  const answerBlocks = answer ? answerParagraphs(answer) : [];
+  const comparisonHeadingIndex = answerBlocks.findIndex((block) => /^(?:9\.|9\s+).*?(?:તુલનાત્મક કોષ્ટક|comparative table)/i.test(block));
+  const comparisonEndIndex = comparisonHeadingIndex >= 0
+    ? answerBlocks.findIndex((block, index) => index > comparisonHeadingIndex && /^(?:10\.|10\s+)/.test(block))
+    : -1;
+  const comparisonValues = comparisonHeadingIndex >= 0
+    ? answerBlocks.slice(comparisonHeadingIndex + 1, comparisonEndIndex > comparisonHeadingIndex ? comparisonEndIndex : undefined)
+    : [];
+  const comparisonRows = comparisonValues.length >= 4
+    ? Array.from({ length: Math.floor(comparisonValues.length / 4) }, (_, index) => comparisonValues.slice(index * 4, index * 4 + 4))
+    : [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
@@ -149,9 +160,18 @@ export function QuestionDesignPreview({
               {isSharedAnswer && <div className="border-b border-purple-100 bg-purple-50 px-5 py-3 text-sm text-purple-900 sm:px-8">{isGujarati ? 'આ જ canonical answer સમાન યુનિવર્સિટી પ્રશ્ન સાથે જોડાયેલો છે.' : 'This canonical answer is shared with an equivalent university question.'}{sharedAnswerQuestion && <Link className="ml-1 font-semibold underline" to={`/questions/${sharedAnswerQuestion._id}`}>{isGujarati ? 'મૂળ પ્રશ્ન જુઓ' : 'View linked question'}</Link>}</div>}
               <div className="border-b border-slate-100 px-5 py-4 text-sm leading-7 text-slate-700">{isGujarati ? 'મુખ્ય મુદ્દાઓ અને કાયદાકીય જોગવાઈઓ સાથે પરીક્ષા માટે તૈયાર કરેલો જવાબ.' : 'Exam-ready answer with the key legal provisions and analysis.'}</div>
               <div className="space-y-4 px-5 py-6 text-[1.02rem] leading-8 text-slate-800 sm:px-8">
-                {answerParagraphs(answer).map((paragraph, index) => isTopicHeading(paragraph)
-                  ? <h3 key={index} className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
-                  : <p key={index}>{paragraph}</p>)}
+                {answerBlocks.map((paragraph, index) => {
+                  if (comparisonHeadingIndex >= 0 && index > comparisonHeadingIndex && (comparisonEndIndex < 0 || index < comparisonEndIndex)) return null;
+                  if (index === comparisonHeadingIndex) {
+                    return <div key={index}>
+                      <h3 className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
+                      {comparisonRows.length > 0 && <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full border-collapse text-left text-sm"><thead className="bg-slate-100"><tr>{comparisonRows[0].map((cell, cellIndex) => <th key={cellIndex} className="border-b border-slate-200 px-4 py-3 font-bold text-slate-900">{cell}</th>)}</tr></thead><tbody>{comparisonRows.slice(1).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex} className="border-t border-slate-200 px-4 py-3 align-top text-slate-700">{cell}</td>)}</tr>)}</tbody></table></div>}
+                    </div>;
+                  }
+                  return isTopicHeading(paragraph)
+                    ? <h3 key={index} className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
+                    : <p key={index}>{paragraph}</p>;
+                })}
               </div>
               <div className="px-5 pb-5 sm:px-8">
                 <AnswerReviewPanel answer={answer} onAnswerUpdated={(updatedAnswer) => onAnswersChanged(answers.map((item) => item._id === updatedAnswer._id ? updatedAnswer : item))} />
