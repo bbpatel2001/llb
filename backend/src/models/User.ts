@@ -2,7 +2,14 @@ import bcrypt from 'bcryptjs';
 import mongoose, { Document, Schema } from 'mongoose';
 import { AnswerLanguage } from '../config/languages';
 
-export type UserRole = 'student' | 'instructor' | 'admin';
+export type UserRole = string;
+
+export interface IUserSubscription {
+  plan: 'free' | 'monthly' | 'semester' | 'annual' | 'llb_3year';
+  status: 'inactive' | 'active' | 'expired';
+  validUntil?: Date;
+  lastPaymentOrderId?: mongoose.Types.ObjectId;
+}
 
 export interface IUser extends Document {
   name: string;
@@ -14,6 +21,8 @@ export interface IUser extends Document {
   university: string;
   llbSemester: number;
   examLanguage: AnswerLanguage;
+  subscription?: IUserSubscription;
+  purchasedQuizIds?: mongoose.Types.ObjectId[];
   lastLoginAt?: Date;
   loginFailureCount: number;
   lockedUntil?: Date;
@@ -46,12 +55,7 @@ const UserSchema = new Schema<IUser>(
       required: true,
       select: false,
     },
-    role: {
-      type: String,
-      enum: ['student', 'instructor', 'admin'],
-      default: 'student',
-      index: true,
-    },
+    role: { type: String, required: true, trim: true, lowercase: true, match: /^[a-z0-9][a-z0-9_-]{1,79}$/, default: 'student', index: true },
     active: {
       type: Boolean,
       default: true,
@@ -64,6 +68,13 @@ const UserSchema = new Schema<IUser>(
     university: { type: String, trim: true, maxlength: 160, default: '' },
     llbSemester: { type: Number, min: 1, max: 6, default: 1 },
     examLanguage: { type: String, enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'], default: 'en' },
+    subscription: {
+      plan: { type: String, enum: ['free', 'monthly', 'semester', 'annual', 'llb_3year'], default: 'free' },
+      status: { type: String, enum: ['inactive', 'active', 'expired'], default: 'inactive' },
+      validUntil: Date,
+      lastPaymentOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'PaymentOrder' },
+    },
+    purchasedQuizIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Quiz' }],
     lastLoginAt: Date,
     loginFailureCount: {
       type: Number,

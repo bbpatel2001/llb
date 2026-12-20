@@ -36,3 +36,8 @@ export { AdminUsersPage } from './AdminUsersPage';
 export { AdminDashboardPage } from './AdminDashboardPage';
 export { AdminAnswerComposerPage } from './AdminAnswerComposerPage';
 export { RecommendationsPage } from './RecommendationsPage';
+export { PricingPage } from './PricingPage';
+export { AdminPaidFeaturesPage } from './AdminPaidFeaturesPage';
+export { AdminPaidFeaturesEditorPage } from './AdminPaidFeaturesEditorPage';
+export { AdminPaidFeaturesManagerPage } from './AdminPaidFeaturesManagerPage';
+export { AdminRolesPage } from './AdminRolesPage';

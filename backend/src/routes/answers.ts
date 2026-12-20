@@ -8,7 +8,7 @@ import AnswerGenerationService from '../services/answerGenerationService';
 import AnswerGuidanceService from '../services/answerGuidanceService';
 import { deleteAnswerContent, hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY, putAnswerContent } from '../services/answerContentStorage';
 import { getAnswerLanguage } from '../config/languages';
-import { authenticate, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
+import { authenticate, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 
 const router = Router();
@@ -146,7 +146,7 @@ router.post('/generate/bulk', authenticate, requireRole('admin', 'instructor'), 
  * Get answers for all questions in a paper
  * GET /api/answers/paper/:paperId
  */
-router.get('/paper/:paperId', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/paper/:paperId', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { paperId } = req.params;
     const { type, skip = 0, limit = 50 } = req.query;
@@ -181,7 +181,7 @@ router.get('/paper/:paperId', authenticate, async (req: Request, res: Response):
  * Get all answers for a question
  * GET /api/answers/:questionId
  */
-router.get('/:questionId([0-9a-fA-F]{24})', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/:questionId([0-9a-fA-F]{24})', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
     const language = getAnswerLanguage(req.query.language);
@@ -317,7 +317,7 @@ router.get('/:answerId/ratings/reviews', authenticate, requireRole('admin', 'ins
   } catch (error) { return sendServerError(res, error); }
 });
 
-router.get('/:questionId/:type', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/:questionId/:type', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, type } = req.params;
     const language = getAnswerLanguage(req.query.language);
@@ -344,7 +344,7 @@ router.get('/:questionId/:type', authenticate, async (req: Request, res: Respons
  * Get answers by semester
  * GET /api/answers/semester/:semester
  */
-router.get('/by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/by-semester/:semester', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const semester = scopedSemester(req, req.params.semester);
     if (!semester) {

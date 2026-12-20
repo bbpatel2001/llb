@@ -21,9 +21,10 @@ import lawMappingRoutes from "./routes/lawMapping";
 import articleRoutes from "./routes/articles";
 import blogRoutes from "./routes/blogs";
 import contactRoutes from "./routes/contact";
+import featureRoutes from "./routes/features";
 import paymentRoutes from "./routes/payments";
 import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
-import { authenticate, isPrivileged, scopedSemester } from "./middleware/auth";
+import { authenticate, isPrivileged, requirePaidFeature, scopedSemester } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
 
 // Load environment variables
@@ -85,6 +86,7 @@ app.use("/api/law-mappings", lawMappingRoutes);
 app.use("/api/articles", articleRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/contact", rateLimit({ windowMs: 15 * 60_000, max: 5, name: 'contact', key: (req) => req.ip || 'unknown' }), contactRoutes);
+app.use("/api/features", featureRoutes);
 app.use("/api/payments", paymentRoutes);
 
 // ============================================================================
@@ -158,7 +160,7 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
 });
 
 // Get one paper's questions
-app.get("/api/papers/:paperId/questions", authenticate, async (req: Request, res: Response) => {
+app.get("/api/papers/:paperId/questions", authenticate, requirePaidFeature('question-papers'), async (req: Request, res: Response) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.paperId)) {
       return res.status(400).json({ error: "Invalid paper ID" });
@@ -210,7 +212,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
 });
 
 // Get all questions with semester, subject, type, and text filters
-app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, label, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
@@ -264,7 +266,7 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   }
 });
 
-app.get("/api/questions/filters", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions/filters", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   try {
     const blueprintPapers = await Paper.find({ fileName: { $regex: /^semester1-syllabus-working-blueprint/i } }).select('_id').lean();
     const semester = scopedSemester(req);
@@ -297,7 +299,7 @@ app.get("/api/questions/filters", authenticate, async (req: Request, res: Respon
 });
 
 // Get previous/next questions in the current question-bank result set.
-app.get("/api/questions/:questionId/navigation", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions/:questionId/navigation", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, label, search, university } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
@@ -347,7 +349,7 @@ app.get("/api/questions/:questionId/navigation", authenticate, async (req: Reque
 });
 
 // Get repeated question groups without requiring the user to open each question.
-app.get("/api/questions/repeated", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions/repeated", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, limit = 50 } = req.query;
     const query: any = {
@@ -420,7 +422,7 @@ app.get("/api/questions/repeated", authenticate, async (req: Request, res: Respo
 });
 
 // Get one question
-app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions/:questionId", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.questionId)) {
       return res.status(400).json({ error: "Invalid question ID" });
@@ -446,7 +448,7 @@ app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Re
 });
 
 // Get questions by semester
-app.get("/api/questions/semester/:semester", authenticate, async (req: Request, res: Response): Promise<any> => {
+app.get("/api/questions/semester/:semester", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { semester } = req.params;
     const { subject, type, skip = 0, limit = 50 } = req.query;

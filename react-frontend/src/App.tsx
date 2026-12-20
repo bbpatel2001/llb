@@ -27,8 +27,11 @@ import {
   AdminAuditPage,
   AdminFlashcardsPage,
   AdminUsersPage,
+  AdminRolesPage,
+  AdminPaidFeaturesManagerPage,
   AdminDashboardPage,
   AdminAnswerComposerPage,
+  PricingPage,
   QuizHistoryPage,
   FlashcardHistoryPage,
   RecommendationsPage,
@@ -52,13 +55,13 @@ function AuthenticatedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function AdminRoute({ children }: { children: ReactNode }) {
+function AdminRoute({ children, roles = ['admin'] }: { children: ReactNode; roles?: string[] }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role !== 'admin') {
+  if (!roles.includes(user.role)) {
     return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
   }
   return <>{children}</>;
@@ -124,6 +127,8 @@ function App() {
             <Route path="/admin/audit" element={<AdminRoute><AdminAuditPage /></AdminRoute>} />
             <Route path="/admin/flashcards" element={<AdminRoute><AdminFlashcardsPage /></AdminRoute>} />
             <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+            <Route path="/admin/paid-features" element={<AdminRoute roles={['admin', 'feature_manager']}><AdminPaidFeaturesManagerPage /></AdminRoute>} />
+            <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/syllabi" element={<AuthenticatedRoute><SyllabusPage /></AuthenticatedRoute>} />
             <Route path="/syllabi/:syllabusId" element={<AuthenticatedRoute><SyllabusDetailPage /></AuthenticatedRoute>} />
@@ -150,6 +155,7 @@ function App() {
             <Route path="/reset-password" element={<PasswordResetPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
             <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>

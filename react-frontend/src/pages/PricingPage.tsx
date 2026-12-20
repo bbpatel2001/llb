@@ -10,6 +10,7 @@ import { PaymentOrderRecord, PaymentPlan } from '@/types';
 
 export function PricingPage() {
   const { user, refreshUser } = useAuth();
+  const privileged = user?.role === 'admin' || user?.role === 'instructor';
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
   const [gatewayEnabled, setGatewayEnabled] = useState(true);
   const [history, setHistory] = useState<PaymentOrderRecord[]>([]);
@@ -121,7 +122,7 @@ export function PricingPage() {
             <div className="rounded-xl bg-white/10 px-4 py-3 text-sm">
               <p className="text-xs uppercase tracking-wide text-primary-200">Current Plan</p>
               <p className="mt-1 font-semibold capitalize">
-                {activeSub ? `${user.subscription?.plan} (Active)` : 'Free Plan'}
+                {privileged ? `${user.role === 'admin' ? 'Administrator' : 'Instructor'} Access` : activeSub ? `${user.subscription?.plan} (Active)` : 'Free Plan'}
               </p>
               {activeSub && user.subscription?.validUntil && (
                 <p className="mt-0.5 text-xs text-primary-100">
@@ -133,7 +134,13 @@ export function PricingPage() {
         </div>
       </section>
 
-      {!gatewayEnabled && (
+      {privileged && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          Your account has full access to all platform features. Subscription payment is not required for {user?.role === 'admin' ? 'administrators' : 'instructors'}.
+        </div>
+      )}
+
+      {!privileged && !gatewayEnabled && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Razorpay test/live keys (`RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`) are not configured on the server yet. Add them to `backend/.env` to enable live checkout.
         </div>
@@ -148,7 +155,7 @@ export function PricingPage() {
         </div>
       )}
 
-      <section className="grid gap-6 md:grid-cols-3">
+      {!privileged && <section className="grid gap-6 md:grid-cols-3">
         {plans.map((plan) => {
           const isPopular = plan.id === 'semester';
           const isBusy = busyPlanId === plan.id;
@@ -211,7 +218,7 @@ export function PricingPage() {
             </article>
           );
         })}
-      </section>
+      </section>}
 
       {user && (
         <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">

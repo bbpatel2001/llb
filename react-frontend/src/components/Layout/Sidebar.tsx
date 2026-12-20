@@ -5,6 +5,7 @@ import {
   Bookmark,
   BrainCircuit,
   ClipboardList,
+  CreditCard,
   FileText,
   Globe2,
   GraduationCap,
@@ -79,6 +80,7 @@ const navigationGroups: SidebarGroup[] = [
       { label: 'My Study', to: '/my-study', icon: Bookmark },
       { label: 'Quiz History', to: '/quiz-history', icon: History },
       { label: 'Recommendations', to: '/recommendations', icon: BrainCircuit },
+      { label: 'Plans & Billing', to: '/pricing', icon: CreditCard },
     ],
   },
 ];
@@ -92,6 +94,8 @@ const adminLinks: SidebarLink[] = [
   { label: 'Flashcard Diagnostics', to: '/admin/flashcards', icon: BookMarked },
   { label: 'Audit Log', to: '/admin/audit', icon: History },
   { label: 'Registered Users', to: '/admin/users', icon: ShieldCheck },
+  { label: 'Paid Features', to: '/admin/paid-features', icon: CreditCard },
+  { label: 'Roles & Permissions', to: '/admin/roles', icon: ShieldCheck },
 ];
 
 function LinkItem({ link, onClose }: { link: SidebarLink; onClose: () => void }) {
@@ -134,11 +138,11 @@ export function Sidebar({ open, onClose }: SidebarProps) {
             </div>
           ))}
 
-          {user?.role === 'admin' && (
+          {(user?.role === 'admin' || user?.role === 'feature_manager') && (
             <div className="mb-5 border-t border-slate-100 pt-4">
               <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Manage</p>
               <div className="space-y-0.5">
-                {adminLinks.map((link) => <LinkItem key={link.to} link={link} onClose={onClose} />)}
+                {adminLinks.filter((link) => user?.role === 'admin' || link.to === '/admin/paid-features').map((link) => <LinkItem key={link.to} link={link} onClose={onClose} />)}
               </div>
             </div>
           )}

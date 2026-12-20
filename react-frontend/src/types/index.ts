@@ -137,17 +137,71 @@ export interface FlashcardDeck {
 /**
  * User Types
  */
+export interface UserSubscription {
+  plan: 'free' | 'monthly' | 'semester' | 'annual' | 'llb_3year';
+  status: 'inactive' | 'active' | 'expired';
+  validUntil?: string;
+}
+
 export interface User {
   id: string;
   _id?: string;
   email: string;
   name: string;
-  role: 'student' | 'instructor' | 'admin';
+  role: 'student' | 'instructor' | 'admin' | 'content_manager' | 'feature_manager';
   verified: boolean;
   university?: string;
   llbSemester?: number;
   examLanguage?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
+  subscription?: UserSubscription;
+  purchasedQuizIds?: string[];
   createdAt?: string;
+}
+
+export interface PaymentPlan {
+  id: 'semester' | 'annual' | 'llb_3year';
+  name: string;
+  description: string;
+  priceInr: number;
+  amountPaise: number;
+  durationDays: number;
+  features: string[];
+}
+
+export interface PaymentOrderRecord {
+  _id: string;
+  purpose: 'subscription' | 'quiz';
+  planId?: 'semester' | 'annual' | 'llb_3year';
+  quizId?: string;
+  amount: number;
+  currency: 'INR';
+  razorpayOrderId: string;
+  razorpayPaymentId?: string;
+  status: 'created' | 'paid' | 'failed' | 'refunded';
+  paidAt?: string;
+  metadata?: { description?: string };
+  createdAt: string;
+}
+
+export interface PaidFeature {
+  _id?: string;
+  key: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  requiresPayment: boolean;
+  allowedRoles: string[];
+  sortOrder: number;
+}
+
+export interface RoleDefinition {
+  _id: string;
+  key: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  system: boolean;
+  active: boolean;
 }
 
 /**

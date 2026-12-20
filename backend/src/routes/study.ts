@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
-import { authenticate } from '../middleware/auth';
+import { authenticate, requirePaidFeature } from '../middleware/auth';
 import { Bookmark, BookmarkTargetType } from '../models/Bookmark';
 import { Note, NoteTargetType } from '../models/Note';
 import { StudyProgress, StudyTargetType } from '../models/StudyProgress';
@@ -15,7 +15,7 @@ import { Paper } from '../models/Paper';
 const router = Router();
 router.use(authenticate);
 
-router.get('/dashboard', async (req: Request, res: Response): Promise<any> => {
+router.get('/dashboard', requirePaidFeature('question-bank'), async (req: Request, res: Response): Promise<any> => {
   const userId = new mongoose.Types.ObjectId(req.user!.id);
   const semester = req.user!.llbSemester || 1;
   const university = req.user!.university || '';
@@ -103,7 +103,7 @@ router.get('/summary', async (req: Request, res: Response) => {
   return res.json({ progress, bookmarks, notes, dueFlashcards });
 });
 
-router.get('/recommendations', async (req: Request, res: Response) => {
+router.get('/recommendations', requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
   const syllabusQuery: Record<string, unknown> = { status: 'published' };
   if (req.query.syllabusId) {
     if (!validId(String(req.query.syllabusId))) return res.status(400).json({ error: 'Invalid syllabus ID' });
@@ -231,7 +231,7 @@ router.delete('/notes/:noteId', async (req: Request, res: Response) => {
   return res.json({ success: true });
 });
 
-router.post('/flashcards/attempts', async (req: Request, res: Response) => {
+router.post('/flashcards/attempts', requirePaidFeature('flashcards'), async (req: Request, res: Response) => {
   const { deckId, answers, reviewedCards = 0, startedAt } = req.body as {
     deckId?: string;
     answers?: Array<{ cardId?: string; selectedAnswer?: string }>;
@@ -282,7 +282,7 @@ router.post('/flashcards/attempts', async (req: Request, res: Response) => {
   return res.status(201).json({ attempt });
 });
 
-router.get('/flashcards/attempts', async (req: Request, res: Response) => {
+router.get('/flashcards/attempts', requirePaidFeature('flashcards'), async (req: Request, res: Response) => {
   const query: Record<string, unknown> = { userId: req.user!.id };
   if (req.query.deckId && validId(String(req.query.deckId))) query.deckId = String(req.query.deckId);
   const skip = Math.max(Number(req.query.skip || 0), 0);
@@ -294,7 +294,7 @@ router.get('/flashcards/attempts', async (req: Request, res: Response) => {
   return res.json({ attempts, total });
 });
 
-router.get('/flashcards/due', async (req: Request, res: Response) => {
+router.get('/flashcards/due', requirePaidFeature('flashcards'), async (req: Request, res: Response) => {
   const now = new Date();
   const query: Record<string, unknown> = {
     userId: req.user!.id,
@@ -305,7 +305,7 @@ router.get('/flashcards/due', async (req: Request, res: Response) => {
   return res.json({ cards: progress, count: progress.length });
 });
 
-router.post('/flashcards/:cardId/review', async (req: Request, res: Response) => {
+router.post('/flashcards/:cardId/review', requirePaidFeature('flashcards'), async (req: Request, res: Response) => {
   const { cardId } = req.params;
   const quality = Number(req.body.quality);
   if (!validId(cardId) || !Number.isInteger(quality) || quality < 0 || quality > 5) return res.status(400).json({ error: 'cardId and integer quality from 0 to 5 are required' });

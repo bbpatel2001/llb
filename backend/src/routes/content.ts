@@ -5,7 +5,7 @@ import { Question } from '../models/Question';
 import { FlashcardDeck } from '../models/Flashcard';
 import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
-import { authenticate, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
+import { authenticate, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 import { hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY } from '../services/answerContentStorage';
 
@@ -55,7 +55,7 @@ router.post('/answers/generate/long', authenticate, requireRole('admin', 'instru
  * Get all answers for a question
  * GET /api/content/answers/:questionId
  */
-router.get('/answers/:questionId', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/answers/:questionId', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
     const question = await Question.findById(questionId).select('semester').lean();
@@ -76,7 +76,7 @@ router.get('/answers/:questionId', authenticate, async (req: Request, res: Respo
  * Get answers by semester
  * GET /api/content/answers/semester/:semester
  */
-router.get('/answers-by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/answers-by-semester/:semester', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const semester = scopedSemester(req, req.params.semester);
     if (!semester) {
@@ -142,7 +142,7 @@ router.post('/flashcards/generate', authenticate, requireRole('admin', 'instruct
  * Get all flashcard decks
  * GET /api/content/flashcards/decks
  */
-router.get('/flashcards/decks', authenticate, async (req: Request, res: Response) => {
+router.get('/flashcards/decks', authenticate, requirePaidFeature('flashcards'), async (req: Request, res: Response) => {
   try {
     const { subject, semester, limit = 20, skip = 0 } = req.query;
 
@@ -173,7 +173,7 @@ router.get('/flashcards/decks', authenticate, async (req: Request, res: Response
  * Get flashcards by deck
  * GET /api/content/flashcards/deck/:deckId
  */
-router.get('/flashcards/deck/:deckId', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.get('/flashcards/deck/:deckId', authenticate, requirePaidFeature('flashcards'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { deckId } = req.params;
     const { limit = 500 } = req.query;

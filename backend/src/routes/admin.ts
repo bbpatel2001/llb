@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import express, { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
 import { ImportBatch } from '../models/ImportBatch';
 import { StagedQuestion } from '../models/StagedQuestion';
 import { Paper } from '../models/Paper';
@@ -13,6 +13,10 @@ import { FlashcardDeck } from '../models/Flashcard';
 import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
 import { User } from '../models/User';
+import { PaidFeature } from '../models/PaidFeature';
+import { DEFAULT_PAID_FEATURES, roleHasPermission } from '../services/featureAccessService';
+import { ROLE_PERMISSIONS, Role } from '../models/Role';
+import { ensureDefaultRoles } from '../services/featureAccessService';
 import { ContentGenerationService } from '../services/contentGenerationService';
 import { auditPrivilegedMutation } from '../middleware/security';
 import { isAnswerLanguage } from '../config/languages';
@@ -20,10 +24,92 @@ import { translateAndSaveAnswer } from '../services/answerTranslationService';
 import { answerContentKey, isR2AnswerStorageEnabled, putAnswerContent } from '../services/answerContentStorage';
 
 const router = Router();
-router.use(authenticate, requireRole('admin'), auditPrivilegedMutation);
+router.use(authenticate, async (req: Request, res: Response, next) => {
+  if (req.user?.role === 'admin' || (req.path.startsWith('/paid-features') && await roleHasPermission(req.user?.role || '', 'manage_paid_features'))) {
+    return auditPrivilegedMutation(req, res, next);
+  }
+  return res.status(403).json({ error: 'Administrator or paid-feature manager access required' });
+});
 
 const QUESTION_TYPES = new Set(['SHORT', 'LONG', 'MCQ', 'CASE_STUDY', 'DESCRIPTIVE']);
 const DIFFICULTIES = new Set(['EASY', 'MEDIUM', 'HARD']);
+
+router.get('/roles', async (_req: Request, res: Response): Promise<any> => {
+  await ensureDefaultRoles();
+  return res.json({ roles: await Role.find({}).sort({ system: -1, name: 1 }).lean(), permissions: ROLE_PERMISSIONS });
+});
+
+router.post('/roles', async (req: Request, res: Response): Promise<any> => {
+  const key = String(req.body.key || '').trim().toLowerCase();
+  const name = String(req.body.name || '').trim();
+  const permissions = Array.isArray(req.body.permissions) ? req.body.permissions.filter((permission: unknown) => ROLE_PERMISSIONS.includes(permission as any)) : [];
+  if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(key) || name.length < 2) return res.status(400).json({ error: 'A valid role key and name are required' });
+  const role = await Role.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), permissions, system: false, active: true });
+  return res.status(201).json({ role });
+});
+
+router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+  const updates: Record<string, unknown> = {};
+  if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
+  if (req.body.description !== undefined) updates.description = String(req.body.description).trim().slice(0, 500);
+  if (Array.isArray(req.body.permissions)) updates.permissions = req.body.permissions.filter((permission: unknown) => ROLE_PERMISSIONS.includes(permission as any));
+  if (typeof req.body.active === 'boolean') updates.active = req.body.active;
+  const role = await Role.findByIdAndUpdate(req.params.roleId, { $set: updates }, { new: true, runValidators: true }).lean();
+  if (!role) return res.status(404).json({ error: 'Role not found' });
+  return res.json({ role });
+});
+
+router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+  const role = await Role.findById(req.params.roleId).select('key system').lean();
+  if (!role) return res.status(404).json({ error: 'Role not found' });
+  if (role.system) return res.status(400).json({ error: 'System roles cannot be deleted' });
+  const assigned = await User.countDocuments({ role: role.key });
+  if (assigned) return res.status(400).json({ error: `Role is assigned to ${assigned} user(s). Reassign them before deleting it.` });
+  await Role.deleteOne({ _id: role._id });
+  return res.json({ success: true });
+});
+
+router.get('/paid-features', async (_req: Request, res: Response): Promise<any> => {
+  const saved = await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean();
+  const byKey = new Map(saved.map((feature) => [feature.key, feature]));
+  const features = DEFAULT_PAID_FEATURES.map((feature) => byKey.get(feature.key) || feature);
+  saved.filter((feature) => !DEFAULT_PAID_FEATURES.some((defaultFeature) => defaultFeature.key === feature.key)).forEach((feature) => features.push(feature));
+  return res.json({ features });
+});
+
+router.post('/paid-features', async (req: Request, res: Response): Promise<any> => {
+  const key = String(req.body.key || '').trim().toLowerCase();
+  const name = String(req.body.name || '').trim();
+  if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(key) || name.length < 2 || name.length > 120) return res.status(400).json({ error: 'key and name are required; key may contain lowercase letters, numbers, hyphens, and underscores' });
+  const allowedRoles = Array.isArray(req.body.allowedRoles) ? req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean) : ['admin', 'instructor', 'student'];
+  const feature = await PaidFeature.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), enabled: req.body.enabled !== false, requiresPayment: req.body.requiresPayment !== false, allowedRoles, sortOrder: Number.isFinite(Number(req.body.sortOrder)) ? Number(req.body.sortOrder) : 0 });
+  return res.status(201).json({ feature });
+});
+
+router.patch('/paid-features/:featureId', async (req: Request, res: Response): Promise<any> => {
+  const updates: Record<string, unknown> = {};
+  // Feature keys identify the record and cannot be changed through the editor.
+  // Remove client-sent identity fields before constructing the Mongo update.
+  delete req.body.key;
+  delete req.body._id;
+  if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
+  if (req.body.description !== undefined) updates.description = String(req.body.description).trim().slice(0, 500);
+  if (typeof req.body.enabled === 'boolean') updates.enabled = req.body.enabled;
+  if (typeof req.body.requiresPayment === 'boolean') updates.requiresPayment = req.body.requiresPayment;
+  if (Array.isArray(req.body.allowedRoles)) updates.allowedRoles = req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean);
+  if (req.body.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))) updates.sortOrder = Number(req.body.sortOrder);
+  const isId = mongoose.isValidObjectId(req.params.featureId);
+  const filter = isId ? { _id: req.params.featureId } : { key: req.params.featureId.toLowerCase() };
+  const feature = await PaidFeature.findOneAndUpdate(filter, { $set: updates, ...(isId ? {} : { $setOnInsert: { key: req.params.featureId.toLowerCase() } }) }, { new: true, upsert: !isId, runValidators: true }).lean();
+  if (!feature) return res.status(404).json({ error: 'Paid feature not found' });
+  return res.json({ feature });
+});
+
+router.delete('/paid-features/:featureId', async (req: Request, res: Response): Promise<any> => {
+  const feature = await PaidFeature.findByIdAndDelete(req.params.featureId).select('_id').lean();
+  if (!feature) return res.status(404).json({ error: 'Paid feature not found' });
+  return res.json({ success: true });
+});
 
 router.post('/questions/:questionId/translations', async (req: Request, res: Response): Promise<any> => {
   try {
@@ -338,7 +424,7 @@ router.get('/users', async (req: Request, res: Response) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 100)));
     const [users, total] = await Promise.all([
       User.find({})
-        .select('name email role active verified lastLoginAt createdAt')
+        .select('name email role active verified lastLoginAt createdAt subscription')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -356,11 +442,16 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
   try {
     if (req.user?.id === req.params.userId) return res.status(400).json({ message: 'You cannot modify your own administrator account here' });
     const updates: Record<string, unknown> = {};
-    if (req.body.role !== undefined && ['student', 'instructor', 'admin'].includes(req.body.role)) updates.role = req.body.role;
+    if (req.body.role !== undefined) {
+      await ensureDefaultRoles();
+      const selectedRole = await Role.findOne({ key: String(req.body.role).trim().toLowerCase(), active: true }).select('key').lean();
+      if (!selectedRole) return res.status(400).json({ message: 'Select an active role' });
+      updates.role = selectedRole.key;
+    }
     if (req.body.active !== undefined && typeof req.body.active === 'boolean') updates.active = req.body.active;
     if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'Provide a valid role or active status' });
     const user = await User.findByIdAndUpdate(req.params.userId, { $set: updates }, { new: true, runValidators: true })
-      .select('name email role active verified lastLoginAt createdAt')
+      .select('name email role active verified lastLoginAt createdAt subscription')
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
     return res.json({ user });

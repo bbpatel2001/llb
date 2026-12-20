@@ -226,6 +226,10 @@ export const adminDashboardApi = {
  * Admin staged import and review API
  */
 export const adminApi = {
+  getRoles: () => api.get('/api/admin/roles'),
+  createRole: (payload: Record<string, unknown>) => api.post('/api/admin/roles', payload),
+  updateRole: (roleId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/roles/${roleId}`, payload),
+  deleteRole: (roleId: string) => api.delete(`/api/admin/roles/${roleId}`),
   getUsers: (params: { skip?: number; limit?: number } = {}) => api.get('/api/admin/users', { params }),
   updateUser: (userId: string, payload: { role?: string; active?: boolean }) => api.patch(`/api/admin/users/${userId}`, payload),
   deleteUser: (userId: string) => api.delete(`/api/admin/users/${userId}`),
@@ -298,4 +302,24 @@ export const adminWorkflowApi = {
 
 export const recommendationsApi = {
   get: (syllabusId?: string, limit = 10) => api.get('/api/study/recommendations', { params: { syllabusId, limit } }),
+};
+
+export const paymentsApi = {
+  getPlans: () => api.get('/api/payments/plans'),
+  createOrder: (payload: { purpose: 'subscription' | 'quiz'; planId?: 'semester' | 'annual' | 'llb_3year'; quizId?: string }) =>
+    api.post('/api/payments/orders', payload),
+  verifyPayment: (payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+    api.post('/api/payments/verify', payload),
+  getHistory: (skip = 0, limit = 20) => api.get('/api/payments/history', { params: { skip, limit } }),
+};
+
+export const featuresApi = {
+  getAll: () => api.get('/api/features'),
+};
+
+export const adminFeaturesApi = {
+  getAll: () => api.get('/api/admin/paid-features'),
+  create: (payload: Record<string, unknown>) => api.post('/api/admin/paid-features', payload),
+  update: (featureId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/paid-features/${featureId}`, payload),
+  remove: (featureId: string) => api.delete(`/api/admin/paid-features/${featureId}`),
 };
