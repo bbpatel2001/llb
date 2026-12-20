@@ -20,6 +20,16 @@ const collectionLabelsGu: Record<string, string> = {
   'IMP-Dec-26:CONSTITUTIONAL-HISTORY': 'ભારતનો બંધારણીય ઇતિહાસ · ડિસેમ્બર 2026',
 };
 
+const subjectLabelsGu: Record<string, string> = {
+  '101 Law of Torts Including Motor Vehicle Accident and Consumer Protection Laws': '101 અપકૃત્ય કાયદો, મોટર વાહન અકસ્માત અને ગ્રાહક સુરક્ષા કાયદો',
+  '102 Criminal Law I': '102 ફોજદારી કાયદો I',
+  '103 Criminal Law II': '103 ફોજદારી કાયદો II',
+  '104 Law of Contract and Specific Relief Act I': '104 કરાર કાયદો અને વિશિષ્ટ રાહત અધિનિયમ I',
+  '105 Special Contract': '105 વિશિષ્ટ કરાર',
+  '106F Constitutional History of India': '106F ભારતનો બંધારણીય ઇતિહાસ',
+  '107K Use of Law Journal and Legal Software': '107K કાયદા જર્નલ અને કાનૂની સોફ્ટવેરનો ઉપયોગ',
+};
+
 type RepeatedQuestion = {
   id: string;
   questionText: string;
@@ -117,7 +127,7 @@ export function QuestionsPage() {
             </label>)}
           </div>}
         </div>
-        <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ વિષયો' : 'All subjects'}</option>{(selectedSemesters.length === 1 && selectedSemesters[0] === 1 ? [...SEMESTER1_SUBJECTS] : subjects).map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ વિષયો' : 'All subjects'}</option>{(selectedSemesters.length === 1 && selectedSemesters[0] === 1 ? [...SEMESTER1_SUBJECTS] : subjects).map((value) => <option key={value} value={value}>{isGujarati ? subjectLabelsGu[value] || value : value}</option>)}</select>
         <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ પ્રકારો' : 'All types'}</option>{types.map((value) => <option key={value} value={value}>{value}</option>)}</select>
         <select value={label} onChange={(e) => { setLabel(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2" aria-label={isGujarati ? 'પ્રશ્ન સંગ્રહ' : 'Question collection'}>
           <option value="">{isGujarati ? 'તમામ સંગ્રહ' : 'All collections'}</option>
@@ -137,7 +147,7 @@ export function QuestionsPage() {
           </article>)}
         </div>}
       </> : <>
-        <div className="flex items-center justify-between"><p className="text-gray-600">{isGujarati ? `${total} માંથી ${questions.length} પ્રશ્ન(ો) દર્શાવેલ છે` : `Showing ${questions.length} of ${total} question(s)`}</p><span className="text-sm text-gray-500">{isGujarati ? `પૃષ્ઠ ${page} / ${pages}` : `Page ${page} of ${pages}`}</span></div>
+        <div className="flex items-center justify-between"><p className="text-gray-600">{isGujarati ? `${total} માંથી ${questions.length} ${questions.length === 1 ? 'પ્રશ્ન' : 'પ્રશ્નો'} દર્શાવેલ છે` : `Showing ${questions.length} of ${total} question(s)`}</p><span className="text-sm text-gray-500">{isGujarati ? `પૃષ્ઠ ${page} / ${pages}` : `Page ${page} of ${pages}`}</span></div>
         <QuestionList questions={questions} />
         {pages > 1 && <div className="flex justify-center gap-3"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'પાછલું' : 'Previous'}</button><button type="button" disabled={page === pages} onClick={() => setPage(page + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'આગળ' : 'Next'}</button></div>}
       </>}
