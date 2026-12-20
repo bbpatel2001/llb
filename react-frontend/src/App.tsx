@@ -28,6 +28,7 @@ import {
   AdminFlashcardsPage,
   AdminUsersPage,
   AdminRolesPage,
+  AdminWatermarkPage,
   AdminPaidFeaturesManagerPage,
   AdminDashboardPage,
   AdminAnswerComposerPage,
@@ -129,6 +130,7 @@ function App() {
             <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
             <Route path="/admin/paid-features" element={<AdminRoute roles={['admin', 'feature_manager']}><AdminPaidFeaturesManagerPage /></AdminRoute>} />
             <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
+            <Route path="/admin/watermark" element={<AdminRoute><AdminWatermarkPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/syllabi" element={<AuthenticatedRoute><SyllabusPage /></AuthenticatedRoute>} />
             <Route path="/syllabi/:syllabusId" element={<AuthenticatedRoute><SyllabusDetailPage /></AuthenticatedRoute>} />

@@ -315,6 +315,7 @@ export const paymentsApi = {
 
 export const featuresApi = {
   getAll: () => api.get('/api/features'),
+  getWatermark: () => api.get('/api/features/watermark'),
 };
 
 export const adminFeaturesApi = {
@@ -322,4 +323,6 @@ export const adminFeaturesApi = {
   create: (payload: Record<string, unknown>) => api.post('/api/admin/paid-features', payload),
   update: (featureId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/paid-features/${featureId}`, payload),
   remove: (featureId: string) => api.delete(`/api/admin/paid-features/${featureId}`),
+  getWatermark: () => api.get('/api/admin/watermark'),
+  updateWatermark: (payload: Record<string, unknown>) => api.patch('/api/admin/watermark', payload),
 };

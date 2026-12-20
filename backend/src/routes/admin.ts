@@ -14,6 +14,7 @@ import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
 import { User } from '../models/User';
 import { PaidFeature } from '../models/PaidFeature';
+import { WatermarkSetting } from '../models/WatermarkSetting';
 import { DEFAULT_PAID_FEATURES, roleHasPermission } from '../services/featureAccessService';
 import { ROLE_PERMISSIONS, Role } from '../models/Role';
 import { ensureDefaultRoles } from '../services/featureAccessService';
@@ -33,6 +34,24 @@ router.use(authenticate, async (req: Request, res: Response, next) => {
 
 const QUESTION_TYPES = new Set(['SHORT', 'LONG', 'MCQ', 'CASE_STUDY', 'DESCRIPTIVE']);
 const DIFFICULTIES = new Set(['EASY', 'MEDIUM', 'HARD']);
+
+router.get('/watermark', async (_req: Request, res: Response): Promise<any> => {
+  const watermark = await WatermarkSetting.findOne({ key: 'content' }).lean();
+  return res.json({ watermark: watermark || { key: 'content', enabled: true, template: 'LLB KNOWLEDGE PLATFORM · Xeevi Computer System · info@xeevi.com · {email} · DO NOT REDISTRIBUTE · {date}', opacity: 0.12, angle: -35, color: '#0f172a' } });
+});
+
+router.patch('/watermark', async (req: Request, res: Response): Promise<any> => {
+  const updates = {
+    enabled: req.body.enabled !== false,
+    template: String(req.body.template || '').trim().slice(0, 300),
+    opacity: Math.max(0.03, Math.min(0.35, Number(req.body.opacity) || 0.12)),
+    angle: Math.max(-60, Math.min(60, Number(req.body.angle) || -35)),
+    color: /^#[0-9a-fA-F]{6}$/.test(String(req.body.color)) ? String(req.body.color) : '#0f172a',
+  };
+  if (!updates.template) return res.status(400).json({ error: 'Watermark template is required' });
+  const watermark = await WatermarkSetting.findOneAndUpdate({ key: 'content' }, { $set: updates, $setOnInsert: { key: 'content' } }, { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true }).lean();
+  return res.json({ watermark });
+});
 
 router.get('/roles', async (_req: Request, res: Response): Promise<any> => {
   await ensureDefaultRoles();
@@ -121,8 +140,9 @@ router.post('/questions/:questionId/translations', async (req: Request, res: Res
     const question = await Question.findById(questionId).select('marks');
     if (!question) return res.status(404).json({ error: 'Question not found' });
     const targetMarks = Number(question.marks) >= 20 ? 25 : Number(question.marks) || 15;
-    const source = await Answer.findOne({ questionId, type: 'long', language: 'en', targetMarks }).sort({ verified: -1, wordCount: -1 });
-    if (!source) return res.status(404).json({ error: `No English ${targetMarks}-mark long answer found for this question` });
+    const source = (await Answer.findOne({ questionId, type: 'long', language: 'en', targetMarks }).sort({ verified: -1, wordCount: -1 }))
+      || (await Answer.findOne({ questionId, type: 'long', language: 'gu', targetMarks }).sort({ verified: -1, wordCount: -1 }));
+    if (!source) return res.status(404).json({ error: `No English or Gujarati ${targetMarks}-mark long answer found for this question` });
     const results = [];
     for (const language of languages) {
       const result = await translateAndSaveAnswer(source, language);

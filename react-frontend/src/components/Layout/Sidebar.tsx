@@ -96,6 +96,7 @@ const adminLinks: SidebarLink[] = [
   { label: 'Registered Users', to: '/admin/users', icon: ShieldCheck },
   { label: 'Paid Features', to: '/admin/paid-features', icon: CreditCard },
   { label: 'Roles & Permissions', to: '/admin/roles', icon: ShieldCheck },
+  { label: 'Watermark Settings', to: '/admin/watermark', icon: ShieldCheck },
 ];
 
 function LinkItem({ link, onClose }: { link: SidebarLink; onClose: () => void }) {

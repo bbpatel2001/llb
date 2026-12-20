@@ -21,3 +21,4 @@ export * from './CaseLaws';
 
 // Dashboard
 export * from './Dashboard';
+export { ContentWatermark } from './ContentWatermark';
