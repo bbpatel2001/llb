@@ -13,7 +13,7 @@ interface HeaderProps {
 
 export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps) {
   const { user, updatePreferences } = useAuth();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, t } = useLocale();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
 
@@ -33,13 +33,13 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>}
         <Link to={user ? '/dashboard' : '/'} className="shrink-0"><BrandMark /></Link>
-        <div className="hidden text-[10px] leading-3 text-slate-400 xl:block">Learn · Practice · Build Your Future</div>
+        <div className="hidden text-[10px] leading-3 text-slate-400 xl:block">{t('headerTagline')}</div>
 
         {!user && <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex" aria-label="Public navigation"><Link to="/about" className="hover:text-primary-700">About</Link><a href="/#features" className="hover:text-primary-700">Features</a><a href="/#study-loop" className="hover:text-primary-700">How it works</a><Link to="/contact" className="hover:text-primary-700">Contact</Link></nav>}
 
         <form onSubmit={submitSearch} className={`${user ? 'hidden md:block' : 'hidden'} relative ml-auto w-full max-w-[490px]`}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-16 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100" placeholder="Search case laws, subjects, topics, judgments..." aria-label="Search the platform" />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-16 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:bg-white focus:ring-2 focus:ring-primary-100" placeholder={t('searchPlaceholder')} aria-label="Search the platform" />
           <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-400">Ctrl K</kbd>
         </form>
 
