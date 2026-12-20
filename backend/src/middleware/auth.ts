@@ -106,3 +106,12 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
 export function isPrivileged(user: AuthenticatedUser | undefined): boolean {
   return user?.role === 'admin' || user?.role === 'instructor';
 }
+
+/** Student content is always scoped to the semester selected at registration/preferences. */
+export function scopedSemester(req: Request, requested?: unknown): number | undefined {
+  if (isPrivileged(req.user)) {
+    const value = Number(requested);
+    return Number.isInteger(value) && value >= 1 && value <= 6 ? value : undefined;
+  }
+  return req.user?.llbSemester || 1;
+}

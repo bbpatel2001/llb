@@ -3,7 +3,8 @@ import { Quiz, QuizAttempt } from '../models/Quiz';
 import { Question, relatedQuestionGroupKey } from '../models/Question';
 import { Flashcard } from '../models/Flashcard';
 import QuizGenerationService from '../services/quizGenerationService';
-import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
+import { authenticate, isPrivileged, requireRole, scopedSemester } from '../middleware/auth';
+import { hasUserUnlockedQuiz } from '../services/razorpayService';
 
 const router = Router();
 
@@ -222,7 +223,7 @@ router.get('/', async (req: Request, res: Response): Promise<any> => {
 
     const quizzes = await QuizGenerationService.getQuizzes({
       subject: subject as string,
-      semester: semester ? parseInt(semester as string) : undefined,
+      semester: scopedSemester(req, semester),
       difficulty: difficulty as string,
       isPaid: isPaid ? isPaid === 'true' : undefined,
       visibility: isPrivileged(req.user)
@@ -247,6 +248,7 @@ router.get('/:quizId', async (req: Request, res: Response): Promise<any> => {
     const { quizId } = req.params;
 
     const quiz = await QuizGenerationService.getQuizWithContent(quizId);
+    if (!isPrivileged(req.user) && quiz.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Quiz not found' });
     if (!isPrivileged(req.user) && quiz.visibility !== 'public') {
       return res.status(403).json({ error: 'Quiz is not published' });
     }
@@ -329,6 +331,19 @@ router.delete('/:quizId', requireRole('admin', 'instructor'), async (req: Reques
 router.post('/:quizId/start', async (req: Request, res: Response): Promise<any> => {
   try {
     const { quizId } = req.params;
+    const quiz = await Quiz.findById(quizId).select('_id isPaid priceInr semester').lean();
+    if (!quiz) {
+      return res.status(404).json({ error: 'Quiz not found' });
+    }
+    if (!isPrivileged(req.user) && quiz.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Quiz not found' });
+    if (quiz.isPaid && !(await hasUserUnlockedQuiz(req.user!.id, quizId))) {
+      return res.status(402).json({
+        error: 'Payment required to start this quiz',
+        code: 'PAYMENT_REQUIRED',
+        quizId,
+        priceInr: quiz.priceInr || 99,
+      });
+    }
     const attemptData = await QuizGenerationService.startQuizAttempt(quizId, req.user!.id);
 
     return res.status(201).json({ success: true, ...attemptData });

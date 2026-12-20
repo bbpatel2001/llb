@@ -3,10 +3,13 @@ import { FlashcardViewer, LoadingSpinner, ErrorMessage } from '@/components';
 import { flashcardsApi, studyApi } from '@/lib/api';
 import { Flashcard, FlashcardDeck, FlashcardSessionSummary } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 
 export function FlashcardsPage() {
+  const { user } = useAuth();
+  const semesterLocked = user?.role === 'student';
   const [decks, setDecks] = useState<FlashcardDeck[]>([]);
-  const [semesterFilter, setSemesterFilter] = useState<string>('1');
+  const [semesterFilter, setSemesterFilter] = useState<string>(() => semesterLocked ? String(user?.llbSemester || 1) : '');
   const [subjectFilter, setSubjectFilter] = useState<string>('');
   const [selectedDeck, setSelectedDeck] = useState<string>('');
   const [cards, setCards] = useState<Flashcard[]>([]);
@@ -21,7 +24,7 @@ export function FlashcardsPage() {
     try {
       setLoading(true);
       setError(null);
-      const response = await flashcardsApi.getDecks({ limit: 100 });
+      const response = await flashcardsApi.getDecks({ semester: semesterLocked ? user?.llbSemester : undefined, limit: 100 });
       const availableDecks = response.data.decks || [];
       setDecks(availableDecks);
       setDeckRefreshToken((token) => token + 1);
@@ -30,7 +33,7 @@ export function FlashcardsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [semesterLocked, user?.llbSemester]);
 
   useEffect(() => { void loadDecks(); }, [loadDecks]);
 
@@ -102,7 +105,7 @@ export function FlashcardsPage() {
               onChange={(event) => setSemesterFilter(event.target.value)}
               className="mt-1 w-full rounded border bg-white px-3 py-2"
             >
-              <option value="">All semesters</option>
+              {!semesterLocked && <option value="">All semesters</option>}
               {semesterOptions.map((semester) => (
                 <option key={semester} value={semester}>Semester {semester}</option>
               ))}

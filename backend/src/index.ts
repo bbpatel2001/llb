@@ -21,8 +21,9 @@ import lawMappingRoutes from "./routes/lawMapping";
 import articleRoutes from "./routes/articles";
 import blogRoutes from "./routes/blogs";
 import contactRoutes from "./routes/contact";
+import paymentRoutes from "./routes/payments";
 import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
-import { authenticate } from "./middleware/auth";
+import { authenticate, isPrivileged, scopedSemester } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
 
 // Load environment variables
@@ -64,8 +65,13 @@ app.use(
   })
 );
 
-// Body parser
-app.use(express.json({ limit: "2mb" }));
+// Body parser (retain rawBody for Razorpay webhook signature verification)
+app.use(express.json({
+  limit: "2mb",
+  verify: (req, _res, buf) => {
+    (req as Request & { rawBody?: Buffer }).rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ limit: "256kb", extended: false, parameterLimit: 100 }));
 
 // ============================================================================
@@ -79,6 +85,7 @@ app.use("/api/law-mappings", lawMappingRoutes);
 app.use("/api/articles", articleRoutes);
 app.use("/api/blogs", blogRoutes);
 app.use("/api/contact", rateLimit({ windowMs: 15 * 60_000, max: 5, name: 'contact', key: (req) => req.ip || 'unknown' }), contactRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // ============================================================================
 // ROUTES - Content Generation
@@ -127,7 +134,7 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
     const { semester, subject, university, skip = 0, limit = 20 } = req.query;
     
     const query: any = { fileName: { $not: /^semester1-syllabus-working-blueprint/i } };
-    if (semester) query.semester = parseInt(semester as string);
+    query.semester = scopedSemester(req, semester);
     if (subject) query.subject = subject as string;
     if (university) {
       const value = String(university).trim();
@@ -157,7 +164,10 @@ app.get("/api/papers/:paperId/questions", authenticate, async (req: Request, res
       return res.status(400).json({ error: "Invalid paper ID" });
     }
     const { skip = 0, limit = 100 } = req.query;
-    let query: any = { paperId: req.params.paperId, ...READABLE_QUESTION_FILTER };
+    const paper = await Paper.findById(req.params.paperId).lean();
+    if (!paper) return res.status(404).json({ error: "Paper not found" });
+    if (!isPrivileged(req.user) && paper.semester !== req.user!.llbSemester) return res.status(404).json({ error: "Paper not found" });
+    let query: any = { paperId: req.params.paperId, semester: scopedSemester(req), ...READABLE_QUESTION_FILTER };
     let questions = await Question.find(query)
       .skip(parseInt(skip as string))
       .limit(parseInt(limit as string))
@@ -167,7 +177,6 @@ app.get("/api/papers/:paperId/questions", authenticate, async (req: Request, res
     // Imported PDF questions may not have a direct paperId. Fall back to the
     // paper's semester/subject so every paper still opens its relevant bank.
     if (total === 0) {
-      const paper = await Paper.findById(req.params.paperId).lean();
       if (paper) {
         query = { semester: paper.semester, subject: paper.subject, ...READABLE_QUESTION_FILTER };
         questions = await Question.find(query)
@@ -193,6 +202,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
     if (!paper) {
       return res.status(404).json({ error: "Paper not found" });
     }
+    if (!isPrivileged(req.user) && paper.semester !== req.user!.llbSemester) return res.status(404).json({ error: "Paper not found" });
     return res.json(paper);
   } catch (error) {
     return sendServerError(res, error);
@@ -204,13 +214,15 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, label, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
-    if (semester) {
+    const userSemester = scopedSemester(req, semester);
+    if (userSemester) {
       const semesterValues = (Array.isArray(semester) ? semester : [semester])
         .flatMap((value) => String(value).split(','))
         .map((value) => Number(value))
         .filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
-      if (semesterValues.length === 1) query.semester = semesterValues[0];
-      if (semesterValues.length > 1) query.semester = { $in: [...new Set(semesterValues)] };
+      query.semester = isPrivileged(req.user) && semesterValues.length > 1 ? { $in: [...new Set(semesterValues)] } : (isPrivileged(req.user) && semesterValues.length === 1 ? semesterValues[0] : userSemester);
+    } else if (userSemester) {
+      query.semester = userSemester;
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
     if (university) {
@@ -252,10 +264,11 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   }
 });
 
-app.get("/api/questions/filters", authenticate, async (_req: Request, res: Response) => {
+app.get("/api/questions/filters", authenticate, async (req: Request, res: Response) => {
   try {
     const blueprintPapers = await Paper.find({ fileName: { $regex: /^semester1-syllabus-working-blueprint/i } }).select('_id').lean();
-    const rawSubjects = await Question.distinct("subject", { ...READABLE_QUESTION_FILTER, paperId: { $nin: blueprintPapers.map((paper) => paper._id) }, subject: { $nin: [null, ""] } });
+    const semester = scopedSemester(req);
+    const rawSubjects = await Question.distinct("subject", { ...READABLE_QUESTION_FILTER, ...(semester ? { semester } : {}), paperId: { $nin: blueprintPapers.map((paper) => paper._id) }, subject: { $nin: [null, ""] } });
     const semester1Subjects = Object.values(SEMESTER1_SUBJECTS).filter((subject) => rawSubjects.includes(subject));
     const subjects = rawSubjects.filter((subject) => !Object.values(SEMESTER1_SUBJECTS).includes(subject as any));
     const decSubjectStats = await Question.aggregate([
@@ -277,7 +290,7 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
       { value: 'IMP-Dec-26', count: await Question.countDocuments({ ...READABLE_QUESTION_FILTER, tags: 'IMP-Dec-26' }) },
       ...decSubjectStats.map((item) => ({ value: `IMP-Dec-26:${item._id}`, count: item.count })),
     ];
-    res.json({ semesters: [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort(), labels: collections.map((item) => ({ ...item, label: collectionLabels[item.value] || item.value })) });
+    res.json({ semesters: semester ? [semester] : [1, 2, 3, 4, 5, 6], subjects: [...new Set([...semester1Subjects, ...subjects])].sort(), labels: collections.map((item) => ({ ...item, label: collectionLabels[item.value] || item.value })) });
   } catch (error) {
     sendServerError(res, error);
   }
@@ -288,13 +301,13 @@ app.get("/api/questions/:questionId/navigation", authenticate, async (req: Reque
   try {
     const { semester, subject, type, label, search, university } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
-    if (semester) {
+    const userSemester = scopedSemester(req, semester);
+    if (semester || userSemester) {
       const semesterValues = (Array.isArray(semester) ? semester : [semester])
         .flatMap((value) => String(value).split(','))
         .map((value) => Number(value))
         .filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
-      if (semesterValues.length === 1) query.semester = semesterValues[0];
-      if (semesterValues.length > 1) query.semester = { $in: [...new Set(semesterValues)] };
+      query.semester = isPrivileged(req.user) && semesterValues.length > 1 ? { $in: [...new Set(semesterValues)] } : (isPrivileged(req.user) && semesterValues.length === 1 ? semesterValues[0] : userSemester);
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
     if (type) query.type = (type as string).toUpperCase();
@@ -341,10 +354,10 @@ app.get("/api/questions/repeated", authenticate, async (req: Request, res: Respo
       ...READABLE_QUESTION_FILTER,
       relatedQuestionIds: { $exists: true, $ne: [] },
     };
-    if (semester) {
+    const userSemester = scopedSemester(req, semester);
+    if (semester || userSemester) {
       const semesters = String(semester).split(',').map(Number).filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
-      if (semesters.length === 1) query.semester = semesters[0];
-      if (semesters.length > 1) query.semester = { $in: [...new Set(semesters)] };
+      query.semester = isPrivileged(req.user) && semesters.length > 1 ? { $in: [...new Set(semesters)] } : (isPrivileged(req.user) && semesters.length === 1 ? semesters[0] : userSemester);
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(String(subject))}$`, $options: "i" };
     if (type) query.type = String(type).toUpperCase();
@@ -412,7 +425,7 @@ app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Re
     if (!mongoose.Types.ObjectId.isValid(req.params.questionId)) {
       return res.status(400).json({ error: "Invalid question ID" });
     }
-    const question = await Question.findOne({ _id: req.params.questionId, ...READABLE_QUESTION_FILTER }).lean();
+    const question = await Question.findOne({ _id: req.params.questionId, ...(scopedSemester(req) ? { semester: scopedSemester(req) } : {}), ...READABLE_QUESTION_FILTER }).lean();
     if (!question) return res.status(404).json({ error: "Question not found" });
     const paper = await Paper.findById(question.paperId).select('title year examMonth university subject semester fileName').lean();
     const relatedQuestions = question.relatedQuestionIds?.length
@@ -433,12 +446,14 @@ app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Re
 });
 
 // Get questions by semester
-app.get("/api/questions/semester/:semester", authenticate, async (req: Request, res: Response) => {
+app.get("/api/questions/semester/:semester", authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { semester } = req.params;
     const { subject, type, skip = 0, limit = 50 } = req.query;
 
-    const query: any = { semester: parseInt(semester), ...READABLE_QUESTION_FILTER };
+    const effectiveSemester = scopedSemester(req, semester);
+    if (!effectiveSemester) return res.status(400).json({ error: "Invalid semester" });
+    const query: any = { semester: effectiveSemester, ...READABLE_QUESTION_FILTER };
     if (subject) query.subject = (subject as string).toUpperCase();
     if (type) query.type = (type as string).toUpperCase();
 
@@ -452,7 +467,7 @@ app.get("/api/questions/semester/:semester", authenticate, async (req: Request, 
     res.json({
       questions,
       total,
-      semester: parseInt(semester),
+      semester: effectiveSemester,
     });
   } catch (error) {
     sendServerError(res, error);

@@ -27,6 +27,12 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [forgotMessage, setForgotMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
 
+  const handleSemesterChange = (value: string) => {
+    const semester = Number(value);
+    const confirmed = window.confirm(`You selected Semester ${semester}. You will be able to see only Semester ${semester} question papers, question answers, mock/practice tests, and flashcards. Law cases and other general resources remain available to everyone. Continue?`);
+    if (confirmed) setLlbSemester(value);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
@@ -90,7 +96,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium text-gray-700">
                 LLB semester
-                <select value={llbSemester} onChange={(event) => setLlbSemester(event.target.value)} required className="mt-1 w-full rounded border px-3 py-2">
+                <select value={llbSemester} onChange={(event) => handleSemesterChange(event.target.value)} required className="mt-1 w-full rounded border px-3 py-2">
                   {[1, 2, 3, 4, 5, 6].map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
                 </select>
               </label>
@@ -108,6 +114,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 </select>
               </label>
             </div>
+            <p className="rounded border border-primary-100 bg-primary-50 p-3 text-xs text-primary-800">Your semester controls your study content: you will see only that semester’s question papers, answers, mock/practice tests, and flashcards. Law cases and other general resources remain available to everyone. You can change this later from your preferences.</p>
             <p className="text-xs text-gray-500">English is selected by default. Choose your examination language for questions and answers; you can change it later.</p>
           </>
         )}

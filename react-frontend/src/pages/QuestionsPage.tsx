@@ -47,12 +47,13 @@ export function QuestionsPage() {
   const { user } = useAuth();
   const { locale } = useLocale();
   const isGujarati = locale === 'gu';
+  const semesterLocked = user?.role === 'student';
   const [searchParams, setSearchParams] = useSearchParams();
   const urlSemesters = (searchParams.get('semester') || '').split(',').map(Number).filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [labels, setLabels] = useState<Array<{ value: string; label?: string; count: number }>>([]);
-  const [selectedSemesters, setSelectedSemesters] = useState<number[]>(() => urlSemesters.length ? urlSemesters : (user?.llbSemester ? [user.llbSemester] : []));
+  const [selectedSemesters, setSelectedSemesters] = useState<number[]>(() => semesterLocked ? (user?.llbSemester ? [user.llbSemester] : []) : urlSemesters);
   const [semesterMenuOpen, setSemesterMenuOpen] = useState(false);
   const [subject, setSubject] = useState(() => searchParams.get('subject') || '');
   const [type, setType] = useState(() => searchParams.get('type') || '');
@@ -90,7 +91,7 @@ export function QuestionsPage() {
     load();
   }, [selectedSemesters, subject, type, label, search, page, user?.university, view]);
 
-  const reset = () => { setSelectedSemesters([]); setSubject(''); setType(''); setLabel(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
+  const reset = () => { setSelectedSemesters(semesterLocked && user?.llbSemester ? [user.llbSemester] : []); setSubject(''); setType(''); setLabel(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
   const pages = Math.max(1, Math.ceil(total / limit));
 
   useEffect(() => {
@@ -122,7 +123,7 @@ export function QuestionsPage() {
           </button>
           {semesterMenuOpen && <div className="absolute z-10 mt-1 w-full rounded-lg border bg-white p-3 shadow-lg">
             {[1, 2, 3, 4, 5, 6].map((value) => <label key={value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-gray-50">
-              <input type="checkbox" checked={selectedSemesters.includes(value)} onChange={(e) => { setSelectedSemesters((current) => e.target.checked ? [...current, value].sort((a, b) => a - b) : current.filter((item) => item !== value)); setSemesterMenuOpen(false); setPage(1); }} />
+              <input type="checkbox" checked={selectedSemesters.includes(value)} disabled={semesterLocked && value !== user?.llbSemester} onChange={(e) => { setSelectedSemesters((current) => e.target.checked ? [...current, value].sort((a, b) => a - b) : current.filter((item) => item !== value)); setSemesterMenuOpen(false); setPage(1); }} />
               <span>{isGujarati ? 'સેમેસ્ટર' : 'Semester'} {value}</span>
             </label>)}
           </div>}
@@ -134,6 +135,7 @@ export function QuestionsPage() {
           {labels.map((item) => <option key={item.value} value={item.value}>{isGujarati ? (collectionLabelsGu[item.value] || item.label || item.value) : (item.label || item.value)} ({item.count})</option>)}
         </select>
         <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={isGujarati ? 'પ્રશ્નો શોધો...' : 'Search questions...'} className="rounded-lg border px-3 py-2 lg:col-span-2" />
+        {semesterLocked && <p className="text-xs text-primary-700 sm:col-span-2 lg:col-span-6">Showing content for your selected Semester {user?.llbSemester}. Law cases and general resources are available across semesters.</p>}
         <button type="button" onClick={reset} className="text-sm text-gray-600 hover:text-primary-700 text-left">{isGujarati ? 'ફિલ્ટર્સ સાફ કરો' : 'Clear filters'}</button>
       </div>
       {loading ? <LoadingSpinner /> : error ? <ErrorMessage message={error} /> : view !== 'all' ? <>

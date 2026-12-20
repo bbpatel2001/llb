@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 
 export function PapersPage() {
   const { user } = useAuth();
+  const semesterLocked = user?.role === 'student';
   const [searchParams] = useSearchParams();
   const [papers, setPapers] = useState<Paper[]>([]);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -30,7 +31,7 @@ export function PapersPage() {
     try {
       setLoading(true);
       setError(null);
-      const response = await papersApi.getAll(0, 500, user?.llbSemester, undefined, user?.university === 'Gujarat University' ? 'GU' : user?.university);
+      const response = await papersApi.getAll(0, 500, semesterLocked ? user?.llbSemester : undefined, undefined, user?.university === 'Gujarat University' ? 'GU' : user?.university);
       const data = response.data.papers || [];
       setPapers(data);
       setUniversities(Array.from(new Set(data.map((paper: Paper) => paper.university))).filter((value): value is string => Boolean(value)).sort());
@@ -41,7 +42,7 @@ export function PapersPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.llbSemester, user?.university]);
+  }, [semesterLocked, user?.llbSemester, user?.university]);
 
   useEffect(() => {
     void fetchPapers();
@@ -85,7 +86,7 @@ export function PapersPage() {
 
   const clearFilters = () => {
     setSearchQuery('');
-    setSemester(undefined);
+    setSemester(semesterLocked ? user?.llbSemester : undefined);
     setSubject('');
     setUniversity('');
     setYear('');
@@ -119,7 +120,7 @@ export function PapersPage() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_250px]">
         <div className="min-w-0 space-y-4">
-          <PaperFilters semester={semester} subject={subject} university={university} year={year} sort={sortOrder} subjects={semester === 1 ? [...SEMESTER1_SUBJECTS] : subjects} universities={universities} years={years} onSemesterChange={(value) => { setSemester(value); setSubject(''); }} onSubjectChange={setSubject} onUniversityChange={setUniversity} onYearChange={setYear} onSortChange={setSortOrder} onSearch={setSearchQuery} onClear={clearFilters} />
+          <PaperFilters semester={semester} subject={subject} university={university} year={year} sort={sortOrder} subjects={semester === 1 ? [...SEMESTER1_SUBJECTS] : subjects} universities={universities} years={years} onSemesterChange={(value) => { if (!semesterLocked || value === user?.llbSemester) setSemester(value); setSubject(''); }} onSubjectChange={setSubject} onUniversityChange={setUniversity} onYearChange={setYear} onSortChange={setSortOrder} onSearch={setSearchQuery} onClear={clearFilters} />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-secondary">Showing <span className="font-bold text-main">{visiblePapers.length}</span> of <span className="font-bold text-main">{filteredPapers.length}</span> papers</p>

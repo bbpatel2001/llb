@@ -3,11 +3,12 @@ import { Answer } from '../models/Answer';
 import { AnswerRating } from '../models/AnswerRating';
 import mongoose from 'mongoose';
 import { Question } from '../models/Question';
+import { Paper } from '../models/Paper';
 import AnswerGenerationService from '../services/answerGenerationService';
 import AnswerGuidanceService from '../services/answerGuidanceService';
 import { deleteAnswerContent, hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY, putAnswerContent } from '../services/answerContentStorage';
 import { getAnswerLanguage } from '../config/languages';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 
 const router = Router();
@@ -149,6 +150,8 @@ router.get('/paper/:paperId', authenticate, async (req: Request, res: Response):
   try {
     const { paperId } = req.params;
     const { type, skip = 0, limit = 50 } = req.query;
+    const paper = await Paper.findById(paperId).select('semester').lean();
+    if (!paper || (!isPrivileged(req.user) && paper.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Paper not found' });
     const query: any = { paperId, ...PUBLIC_ANSWER_VISIBILITY };
 
     if (type) query.type = type;
@@ -186,6 +189,7 @@ router.get('/:questionId([0-9a-fA-F]{24})', authenticate, async (req: Request, r
       ? { $or: [{ language: 'en' }, { language: { $exists: false } }] }
       : { language };
     const question = await Question.findById(questionId);
+    if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Question not found' });
     const relatedQuestionIds = (question?.relatedQuestionIds || []).map((id) => String(id));
     const visibilityQuery = { $or: [{ translationStatus: { $in: ['source', 'approved', 'published'] } }, { translationStatus: { $exists: false } }] };
     const fetchAnswers = (ids: string[], languageFilter: Record<string, unknown>) => Answer.find({
@@ -317,6 +321,8 @@ router.get('/:questionId/:type', authenticate, async (req: Request, res: Respons
   try {
     const { questionId, type } = req.params;
     const language = getAnswerLanguage(req.query.language);
+    const question = await Question.findById(questionId).select('semester').lean();
+    if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Answer not found' });
     const answer = await Answer.findOne({
       questionId,
       type,
@@ -340,8 +346,8 @@ router.get('/:questionId/:type', authenticate, async (req: Request, res: Respons
  */
 router.get('/by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
-    const semester = parseInt(req.params.semester, 10);
-    if (!Number.isInteger(semester) || semester < 1 || semester > 6) {
+    const semester = scopedSemester(req, req.params.semester);
+    if (!semester) {
       return res.status(400).json({ error: 'Invalid semester' });
     }
     const { subject, type, skip = 0, limit = 50 } = req.query;

@@ -5,7 +5,7 @@ import { Question } from '../models/Question';
 import { FlashcardDeck } from '../models/Flashcard';
 import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
-import { authenticate, requireRole } from '../middleware/auth';
+import { authenticate, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 import { hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY } from '../services/answerContentStorage';
 
@@ -58,6 +58,8 @@ router.post('/answers/generate/long', authenticate, requireRole('admin', 'instru
 router.get('/answers/:questionId', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
+    const question = await Question.findById(questionId).select('semester').lean();
+    if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Question not found' });
     const answers = await Answer.find({ questionId, ...PUBLIC_ANSWER_VISIBILITY }).sort({ type: 1 });
     const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
@@ -76,8 +78,8 @@ router.get('/answers/:questionId', authenticate, async (req: Request, res: Respo
  */
 router.get('/answers-by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
-    const semester = parseInt(req.params.semester, 10);
-    if (!Number.isInteger(semester) || semester < 1 || semester > 6) {
+    const semester = scopedSemester(req, req.params.semester);
+    if (!semester) {
       return res.status(400).json({ error: 'Invalid semester' });
     }
     const { limit = 50 } = req.query;
@@ -146,7 +148,8 @@ router.get('/flashcards/decks', authenticate, async (req: Request, res: Response
 
     const query: any = {};
     if (subject) query.subject = subject;
-    if (semester) query.semester = parseInt(semester as string);
+    const effectiveSemester = scopedSemester(req, semester);
+    if (effectiveSemester) query.semester = effectiveSemester;
 
     const { offset, pageSize } = parsePagination(skip, limit, 20, 100);
     const decks = await FlashcardDeck.find(query)
@@ -180,6 +183,7 @@ router.get('/flashcards/deck/:deckId', authenticate, async (req: Request, res: R
       deckId,
       pageSize
     );
+    if (!isPrivileged(req.user) && result.deck.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Deck not found' });
 
     return res.json({
       deck: result.deck,
