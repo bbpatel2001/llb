@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Answer, AnswerWritingGuide, Question } from '@/types';
 import { answersApi, questionsApi } from '@/lib/api';
 import { ErrorMessage, LoadingSpinner } from '@/components';
@@ -267,6 +267,7 @@ function normalizeAnswerText(value?: string): string {
 
 export function QuestionDetailPage() {
   const { questionId } = useParams<{ questionId: string }>();
+  const location = useLocation();
   const { locale, t } = useLocale();
   const { user } = useAuth();
   console.log('🔄 QuestionDetailPage rendered with questionId:', questionId);
@@ -280,13 +281,15 @@ export function QuestionDetailPage() {
   const [activeTab, setActiveTab] = useState<'prepare' | 'answer'>('answer');
   const [activePrepareTab, setActivePrepareTab] = useState<'short' | 'long'>('short');
   const [relatedBusy, setRelatedBusy] = useState(false);
+  const [navigation, setNavigation] = useState<{ previous?: { _id: string; questionNumber?: string }; next?: { _id: string; questionNumber?: string } }>({});
 
   useEffect(() => {
     if (!questionId) return;
     console.log('📝 QuestionDetailPage: Loading question', questionId);
     const qualityRequest = user?.role === 'admin' ? adminApi.getQuestionAnswerQuality(questionId) : Promise.resolve(null);
-    Promise.all([questionsApi.getById(questionId), answersApi.getByQuestion(questionId, locale), qualityRequest])
-      .then(([questionResponse, answerResponse, qualityResponse]) => {
+    const filterParams = Object.fromEntries(new URLSearchParams(location.search).entries());
+    Promise.all([questionsApi.getById(questionId), answersApi.getByQuestion(questionId, locale), qualityRequest, questionsApi.getNavigation(questionId, filterParams)])
+      .then(([questionResponse, answerResponse, qualityResponse, navigationResponse]) => {
         console.log('✅ Question API Response:', questionResponse);
         console.log('✅ Answers API Response:', answerResponse);
         const q = questionResponse.data?.question || questionResponse.data;
@@ -299,13 +302,14 @@ export function QuestionDetailPage() {
           setQuestion((current: Question | null) => current ? { ...current, answerQualityFlags: qualityResponse.data.answerQualityFlags || [] } : current);
         }
         setAnswers(a);
+        setNavigation(navigationResponse.data || {});
       })
       .catch((err) => {
         console.error('❌ Error loading question:', err);
         setError(getErrorMessage(err));
       })
       .finally(() => setLoading(false));
-  }, [locale, questionId, user?.role]);
+  }, [locale, location.search, questionId, user?.role]);
 
   const prepareAnswer = async (kind: 'short' | 'long') => {
     if (!questionId) return;
@@ -363,6 +367,9 @@ export function QuestionDetailPage() {
       preparing={preparing}
       onPrepareAnswer={prepareAnswer}
       onRelatedQuestionsChanged={(relatedQuestions) => setQuestion((current) => current ? { ...current, relatedQuestions } : current)}
+      previousQuestion={navigation.previous}
+      nextQuestion={navigation.next}
+      navigationSearch={location.search}
     />
   );
 

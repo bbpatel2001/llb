@@ -133,6 +133,8 @@ export const questionsApi = {
   getBySemester: (semester: number, skip = 0, limit = 50, subject?: string, type?: string) =>
     api.get(`/api/questions/semester/${semester}`, { params: { skip, limit, subject, type } }),
   getById: (id: string) => api.get(`/api/questions/${id}`),
+  getNavigation: (id: string, params: { semester?: string; subject?: string; type?: string; label?: string; search?: string; university?: string } = {}) =>
+    api.get(`/api/questions/${id}/navigation`, { params }),
   getByPaper: (paperId: string, skip = 0, limit = 100) =>
     api.get(`/api/papers/${paperId}/questions`, { params: { skip, limit } }),
   getFilters: () => api.get('/api/questions/filters'),

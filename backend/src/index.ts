@@ -283,6 +283,56 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
   }
 });
 
+// Get previous/next questions in the current question-bank result set.
+app.get("/api/questions/:questionId/navigation", authenticate, async (req: Request, res: Response) => {
+  try {
+    const { semester, subject, type, label, search, university } = req.query;
+    const query: any = { ...READABLE_QUESTION_FILTER };
+    if (semester) {
+      const semesterValues = (Array.isArray(semester) ? semester : [semester])
+        .flatMap((value) => String(value).split(','))
+        .map((value) => Number(value))
+        .filter((value) => Number.isInteger(value) && value >= 1 && value <= 6);
+      if (semesterValues.length === 1) query.semester = semesterValues[0];
+      if (semesterValues.length > 1) query.semester = { $in: [...new Set(semesterValues)] };
+    }
+    if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
+    if (type) query.type = (type as string).toUpperCase();
+    if (label) {
+      const labelValue = String(label).trim();
+      query.tags = labelValue.startsWith('IMP-Dec-26:')
+        ? { $all: ['IMP-Dec-26', labelValue.slice('IMP-Dec-26:'.length)] }
+        : { $regex: `^${escapeRegex(labelValue)}$`, $options: "i" };
+    }
+    if (university) {
+      const universityValue = String(university).trim();
+      query.$or = [
+        { 'source.university': { $regex: `^${escapeRegex(universityValue)}$`, $options: 'i' } },
+        { 'source.university': { $regex: `^${escapeRegex(universityValue === 'Gujarat University' ? 'GU' : 'Gujarat University')}$`, $options: 'i' } },
+      ];
+    }
+    if (search) {
+      query.$and = [
+        ...READABLE_QUESTION_FILTER.$and,
+        { $or: [
+          { questionText: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
+          { tags: { $regex: escapeRegex(search as string).slice(0, 200), $options: "i" } },
+        ] },
+      ];
+    }
+    const orderedQuestions = await Question.find(query).select('_id questionNumber').sort({ semester: 1, subject: 1, questionNumber: 1 }).lean();
+    const currentIndex = orderedQuestions.findIndex((item) => String(item._id) === String(req.params.questionId));
+    return res.json({
+      previous: currentIndex > 0 ? orderedQuestions[currentIndex - 1] : null,
+      next: currentIndex >= 0 && currentIndex < orderedQuestions.length - 1 ? orderedQuestions[currentIndex + 1] : null,
+      total: orderedQuestions.length,
+      position: currentIndex >= 0 ? currentIndex + 1 : null,
+    });
+  } catch (error) {
+    return sendServerError(res, error);
+  }
+});
+
 // Get repeated question groups without requiring the user to open each question.
 app.get("/api/questions/repeated", authenticate, async (req: Request, res: Response) => {
   try {

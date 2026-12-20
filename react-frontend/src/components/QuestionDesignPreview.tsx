@@ -50,6 +50,9 @@ export function QuestionDesignPreview({
   preparing,
   onPrepareAnswer,
   onRelatedQuestionsChanged,
+  previousQuestion,
+  nextQuestion,
+  navigationSearch,
 }: {
   question: Question;
   answers: Answer[];
@@ -63,6 +66,9 @@ export function QuestionDesignPreview({
   preparing: boolean;
   onPrepareAnswer: (kind: 'short' | 'long') => void;
   onRelatedQuestionsChanged: (relatedQuestions: NonNullable<Question['relatedQuestions']>) => void;
+  previousQuestion?: { _id: string; questionNumber?: string };
+  nextQuestion?: { _id: string; questionNumber?: string };
+  navigationSearch?: string;
 }) {
   const [band, setBand] = useState<AnswerMarkBand>('20-25');
   const isGujarati = locale === 'gu';
@@ -183,6 +189,10 @@ export function QuestionDesignPreview({
           <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-amber-900">Admin-only controls</p><p className="mt-1 text-sm text-amber-950">Edit the question, metadata, answer content, or review status below.</p><div className="mt-3"><AdminQuestionEditor question={question} answers={answers} onQuestionChanged={onQuestionChanged} onAnswersChanged={onAnswersChanged} /></div></section>
         </>
       )}
+      <nav className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4" aria-label={isGujarati ? 'પ્રશ્ન નેવિગેશન' : 'Question navigation'}>
+        {previousQuestion ? <Link to={`/questions/${previousQuestion._id}${navigationSearch || ''}`} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-700">← {isGujarati ? 'પાછલો પ્રશ્ન' : 'Previous question'}</Link> : <span />}
+        {nextQuestion ? <Link to={`/questions/${nextQuestion._id}${navigationSearch || ''}`} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-700">{isGujarati ? 'આગળનો પ્રશ્ન' : 'Next question'} →</Link> : <span />}
+      </nav>
     </div>
   );
 }
