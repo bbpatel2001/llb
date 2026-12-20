@@ -266,12 +266,12 @@ app.get("/api/questions/filters", authenticate, async (_req: Request, res: Respo
     ]);
     const collectionLabels: Record<string, string> = {
       'IMP-Dec-26': 'Important questions · Dec 2026',
-      'BNS-I': 'Criminal Law I · Dec 2026',
-      'BNS-II': 'Criminal Law II · Dec 2026',
-      TORTS: 'Torts · Dec 2026',
-      CONTRACT: 'Contract · Dec 2026',
-      'LAW-JOURNAL': 'Law Journal · Dec 2026',
-      'CONSTITUTIONAL-HISTORY': 'Constitutional History · Dec 2026',
+      'IMP-Dec-26:BNS-I': 'Criminal Law I · Dec 2026',
+      'IMP-Dec-26:BNS-II': 'Criminal Law II · Dec 2026',
+      'IMP-Dec-26:TORTS': 'Torts · Dec 2026',
+      'IMP-Dec-26:CONTRACT': 'Contract · Dec 2026',
+      'IMP-Dec-26:LAW-JOURNAL': 'Law Journal · Dec 2026',
+      'IMP-Dec-26:CONSTITUTIONAL-HISTORY': 'Constitutional History · Dec 2026',
     };
     const collections = [
       { value: 'IMP-Dec-26', count: await Question.countDocuments({ ...READABLE_QUESTION_FILTER, tags: 'IMP-Dec-26' }) },

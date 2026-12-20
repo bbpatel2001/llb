@@ -10,6 +10,16 @@ import { useLocale } from '@/context/LocaleContext';
 
 const types = ['LONG', 'SHORT', 'MCQ', 'CASE_STUDY', 'DESCRIPTIVE'];
 
+const collectionLabelsGu: Record<string, string> = {
+  'IMP-Dec-26': 'મહત્વપૂર્ણ પ્રશ્નો · ડિસેમ્બર 2026',
+  'IMP-Dec-26:BNS-I': 'ફોજદારી કાયદો I · ડિસેમ્બર 2026',
+  'IMP-Dec-26:BNS-II': 'ફોજદારી કાયદો II · ડિસેમ્બર 2026',
+  'IMP-Dec-26:TORTS': 'અપકૃત્ય કાયદો · ડિસેમ્બર 2026',
+  'IMP-Dec-26:CONTRACT': 'કરાર કાયદો · ડિસેમ્બર 2026',
+  'IMP-Dec-26:LAW-JOURNAL': 'કાયદા જર્નલ · ડિસેમ્બર 2026',
+  'IMP-Dec-26:CONSTITUTIONAL-HISTORY': 'ભારતનો બંધારણીય ઇતિહાસ · ડિસેમ્બર 2026',
+};
+
 type RepeatedQuestion = {
   id: string;
   questionText: string;
@@ -111,7 +121,7 @@ export function QuestionsPage() {
         <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ પ્રકારો' : 'All types'}</option>{types.map((value) => <option key={value} value={value}>{value}</option>)}</select>
         <select value={label} onChange={(e) => { setLabel(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2" aria-label={isGujarati ? 'પ્રશ્ન સંગ્રહ' : 'Question collection'}>
           <option value="">{isGujarati ? 'તમામ સંગ્રહ' : 'All collections'}</option>
-          {labels.map((item) => <option key={item.value} value={item.value}>{item.value === 'IMP-Dec-26' ? (isGujarati ? 'મહત્વપૂર્ણ પ્રશ્નો · ડિસેમ્બર 2026' : item.label) : item.label || item.value} ({item.count})</option>)}
+          {labels.map((item) => <option key={item.value} value={item.value}>{isGujarati ? (collectionLabelsGu[item.value] || item.label || item.value) : (item.label || item.value)} ({item.count})</option>)}
         </select>
         <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={isGujarati ? 'પ્રશ્નો શોધો...' : 'Search questions...'} className="rounded-lg border px-3 py-2 lg:col-span-2" />
         <button type="button" onClick={reset} className="text-sm text-gray-600 hover:text-primary-700 text-left">{isGujarati ? 'ફિલ્ટર્સ સાફ કરો' : 'Clear filters'}</button>
