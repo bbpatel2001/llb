@@ -52,15 +52,37 @@ function AuthenticatedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.role !== 'admin') {
+    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+  }
+  return <>{children}</>;
+}
+
 function NonAdminClipboardGuard() {
   const { user } = useAuth();
 
   useEffect(() => {
     if (!user || user.role === 'admin') return undefined;
 
-    const blockClipboardAction = (event: Event) => event.preventDefault();
+    const isEditableTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      return target.tagName === 'INPUT'
+        || target.tagName === 'TEXTAREA'
+        || target.tagName === 'SELECT'
+        || target.isContentEditable;
+    };
+
+    const blockClipboardAction = (event: Event) => {
+      if (!isEditableTarget(event.target)) event.preventDefault();
+    };
     const blockClipboardShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && ['c', 'x', 'v'].includes(event.key.toLowerCase())) {
+      if (!isEditableTarget(event.target) && (event.ctrlKey || event.metaKey) && ['c', 'x', 'v'].includes(event.key.toLowerCase())) {
         event.preventDefault();
       }
     };
@@ -92,16 +114,16 @@ function App() {
           <AppShell>
             <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<AuthenticatedRoute><DashboardPage /></AuthenticatedRoute>} />
             <Route path="/my-study" element={<StudyStatePage />} />
-            <Route path="/admin" element={<AdminDashboardPage />} />
-            <Route path="/admin/answers/new" element={<AdminAnswerComposerPage />} />
-            <Route path="/admin/review" element={<AdminReviewPage />} />
-            <Route path="/admin/syllabi" element={<AdminSyllabusPage />} />
-            <Route path="/admin/mappings" element={<AdminBulkMappingPage />} />
-            <Route path="/admin/audit" element={<AdminAuditPage />} />
-            <Route path="/admin/flashcards" element={<AdminFlashcardsPage />} />
-            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
+            <Route path="/admin/answers/new" element={<AdminRoute><AdminAnswerComposerPage /></AdminRoute>} />
+            <Route path="/admin/review" element={<AdminRoute><AdminReviewPage /></AdminRoute>} />
+            <Route path="/admin/syllabi" element={<AdminRoute><AdminSyllabusPage /></AdminRoute>} />
+            <Route path="/admin/mappings" element={<AdminRoute><AdminBulkMappingPage /></AdminRoute>} />
+            <Route path="/admin/audit" element={<AdminRoute><AdminAuditPage /></AdminRoute>} />
+            <Route path="/admin/flashcards" element={<AdminRoute><AdminFlashcardsPage /></AdminRoute>} />
+            <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/syllabi" element={<AuthenticatedRoute><SyllabusPage /></AuthenticatedRoute>} />
             <Route path="/syllabi/:syllabusId" element={<AuthenticatedRoute><SyllabusDetailPage /></AuthenticatedRoute>} />

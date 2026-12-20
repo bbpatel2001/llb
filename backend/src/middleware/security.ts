@@ -4,6 +4,19 @@ import { AuditLog } from '../models/AuditLog';
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
+function pruneExpiredBuckets(now: number): void {
+  for (const [key, value] of buckets) {
+    if (value.resetAt <= now) buckets.delete(key);
+  }
+}
+
+export function sendServerError(res: Response, error: unknown): Response {
+  const message = error instanceof Error ? error.message : 'Internal Server Error';
+  return res.status(500).json({
+    error: process.env.NODE_ENV === 'production' ? 'Internal Server Error' : message,
+  });
+}
+
 export function requestContext(req: Request, _res: Response, next: NextFunction): void {
   req.requestId = req.header('x-request-id')?.slice(0, 120) || randomUUID();
   next();
@@ -12,6 +25,7 @@ export function requestContext(req: Request, _res: Response, next: NextFunction)
 export function rateLimit(options: { windowMs: number; max: number; name: string; key?: (req: Request) => string }): RequestHandler {
   return (req, res, next) => {
     const now = Date.now();
+    if (buckets.size > 5000) pruneExpiredBuckets(now);
     const key = `${options.name}:${options.key ? options.key(req) : req.ip}`;
     const current = buckets.get(key);
     if (!current || current.resetAt <= now) {
@@ -30,6 +44,22 @@ export function rateLimit(options: { windowMs: number; max: number; name: string
     }
     next();
   };
+}
+
+export function parsePagination(
+  skipRaw: unknown,
+  limitRaw: unknown,
+  defaultLimit = 50,
+  maxLimit = 100,
+): { offset: number; pageSize: number } {
+  const parsedSkip = parseInt(String(skipRaw ?? 0), 10);
+  const parsedLimit = parseInt(String(limitRaw ?? defaultLimit), 10);
+  const offset = Number.isFinite(parsedSkip) && parsedSkip > 0 ? parsedSkip : 0;
+  const pageSize = Math.min(
+    Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : defaultLimit,
+    maxLimit,
+  );
+  return { offset, pageSize };
 }
 
 export function validatePaginationQuery(req: Request, res: Response, next: NextFunction): void {

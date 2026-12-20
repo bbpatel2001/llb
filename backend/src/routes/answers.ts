@@ -5,9 +5,10 @@ import mongoose from 'mongoose';
 import { Question } from '../models/Question';
 import AnswerGenerationService from '../services/answerGenerationService';
 import AnswerGuidanceService from '../services/answerGuidanceService';
-import { hydrateAnswerContent, putAnswerContent } from '../services/answerContentStorage';
+import { deleteAnswerContent, hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY, putAnswerContent } from '../services/answerContentStorage';
 import { getAnswerLanguage } from '../config/languages';
 import { authenticate, requireRole } from '../middleware/auth';
+import { parsePagination, sendServerError } from '../middleware/security';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ router.post('/generate/short', authenticate, async (req: Request, res: Response)
     const answer = await AnswerGenerationService.generateShortAnswer(questionId, language);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -49,7 +50,7 @@ router.post('/generate/long', authenticate, async (req: Request, res: Response):
     const answer = await AnswerGenerationService.generateLongAnswer(questionId, language);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -67,7 +68,7 @@ router.post('/generate/mcq', authenticate, async (req: Request, res: Response): 
     const answer = await AnswerGenerationService.generateMCQAnswer(questionId);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -85,7 +86,7 @@ router.post('/generate/case-study', authenticate, async (req: Request, res: Resp
     const answer = await AnswerGenerationService.generateCaseStudyAnswer(questionId);
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -104,7 +105,7 @@ router.post('/generate/all', authenticate, async (req: Request, res: Response): 
     const answers = await AnswerGenerationService.generateAllAnswers(questionId, language);
     return res.json({ success: true, answers, count: answers.length });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -132,7 +133,7 @@ router.post('/generate/bulk', authenticate, requireRole('admin', 'instructor'), 
       ...result,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -144,16 +145,15 @@ router.post('/generate/bulk', authenticate, requireRole('admin', 'instructor'), 
  * Get answers for all questions in a paper
  * GET /api/answers/paper/:paperId
  */
-router.get('/paper/:paperId', async (req: Request, res: Response): Promise<any> => {
+router.get('/paper/:paperId', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { paperId } = req.params;
     const { type, skip = 0, limit = 50 } = req.query;
-    const query: any = { paperId };
+    const query: any = { paperId, ...PUBLIC_ANSWER_VISIBILITY };
 
     if (type) query.type = type;
 
-    const offset = Math.max(parseInt(skip as string, 10) || 0, 0);
-    const pageSize = Math.min(Math.max(parseInt(limit as string, 10) || 50, 1), 100);
+    const { offset, pageSize } = parsePagination(skip, limit, 50, 100);
     const [answers, total] = await Promise.all([
       Answer.find(query)
         .skip(offset)
@@ -170,7 +170,7 @@ router.get('/paper/:paperId', async (req: Request, res: Response): Promise<any> 
       page: Math.floor(offset / pageSize) + 1,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -178,7 +178,7 @@ router.get('/paper/:paperId', async (req: Request, res: Response): Promise<any> 
  * Get all answers for a question
  * GET /api/answers/:questionId
  */
-router.get('/:questionId([0-9a-fA-F]{24})', async (req: Request, res: Response): Promise<any> => {
+router.get('/:questionId([0-9a-fA-F]{24})', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
     const language = getAnswerLanguage(req.query.language);
@@ -186,20 +186,37 @@ router.get('/:questionId([0-9a-fA-F]{24})', async (req: Request, res: Response):
       ? { $or: [{ language: 'en' }, { language: { $exists: false } }] }
       : { language };
     const question = await Question.findById(questionId);
-    const answerQuestionIds = [questionId, ...((question?.relatedQuestionIds || []).map((id) => String(id)))];
+    const relatedQuestionIds = (question?.relatedQuestionIds || []).map((id) => String(id));
     const visibilityQuery = { $or: [{ translationStatus: { $in: ['source', 'approved', 'published'] } }, { translationStatus: { $exists: false } }] };
-    // Confirmed equivalent exam questions share one answer group. Read the
-    // answer metadata from every member so a stored/R2 answer is available
-    // regardless of which exam-year wording the learner opens.
-    let answers = await Answer.find({ questionId: { $in: answerQuestionIds }, ...languageQuery, $and: [visibilityQuery] }).sort({ type: 1 });
+    const fetchAnswers = (ids: string[], languageFilter: Record<string, unknown>) => Answer.find({
+      questionId: { $in: ids },
+      ...languageFilter,
+      $and: [visibilityQuery],
+    }).sort({ type: 1 });
+
+    // Related-question groups are intentionally broad for exam-history
+    // navigation. They must not make an unrelated question inherit the
+    // strongest answer from the whole group. Prefer this question's own
+    // answer, and use a related answer only for a missing answer band.
+    let localAnswers = await fetchAnswers([questionId], languageQuery);
     let languageFallback = false;
-    if (language === 'gu' && answers.length === 0) {
-      answers = await Answer.find({
-        questionId: { $in: answerQuestionIds },
-        $or: [{ language: 'en' }, { language: { $exists: false } }],
-      }).sort({ type: 1 });
-      languageFallback = answers.length > 0;
+    let effectiveLanguageQuery = languageQuery;
+    if (language === 'gu' && localAnswers.length === 0) {
+      effectiveLanguageQuery = { $or: [{ language: 'en' }, { language: { $exists: false } }] };
+      localAnswers = await fetchAnswers([questionId], effectiveLanguageQuery);
+      languageFallback = localAnswers.length > 0;
     }
+    let relatedAnswers = relatedQuestionIds.length > 0
+      ? await fetchAnswers(relatedQuestionIds, effectiveLanguageQuery)
+      : [];
+    if (language === 'gu' && !languageFallback && localAnswers.length === 0 && relatedAnswers.length === 0) {
+      effectiveLanguageQuery = { $or: [{ language: 'en' }, { language: { $exists: false } }] };
+      relatedAnswers = await fetchAnswers(relatedQuestionIds, effectiveLanguageQuery);
+      languageFallback = relatedAnswers.length > 0;
+    }
+    const answerKey = (answer: any) => `${answer.type}:${answer.targetMarks == null ? 'unmarked' : String(answer.targetMarks)}`;
+    const localKeys = new Set(localAnswers.map(answerKey));
+    let answers = [...localAnswers, ...relatedAnswers.filter((answer) => !localKeys.has(answerKey(answer)))];
     // Answer bodies may live in R2 while metadata remains in MongoDB. Hydrate
     // before ranking so formatted answers remain preferred in the UI.
     answers = await Promise.all(answers.map(async (answer: any) => {
@@ -269,7 +286,7 @@ router.get('/:questionId([0-9a-fA-F]{24})', async (req: Request, res: Response):
       languageFallback,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -283,7 +300,7 @@ router.get('/:answerId/ratings', async (req: Request, res: Response): Promise<an
     if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
     const summary = await AnswerRating.aggregate([{ $match: { answerId: new mongoose.Types.ObjectId(answerId) } }, { $group: { _id: '$answerId', average: { $avg: '$rating' }, count: { $sum: 1 } } }]);
     return res.json({ success: true, ratingAverage: Number((summary[0]?.average || 0).toFixed?.(2) || 0), ratingCount: Number(summary[0]?.count || 0) });
-  } catch (error) { return res.status(500).json({ error: (error as Error).message }); }
+  } catch (error) { return sendServerError(res, error); }
 });
 
 /** Private reviewer feedback. Never expose comments through the public ratings endpoint. */
@@ -293,14 +310,19 @@ router.get('/:answerId/ratings/reviews', authenticate, requireRole('admin', 'ins
     if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
     const comments = await AnswerRating.find({ answerId }).populate('userId', 'name email').sort({ createdAt: -1 }).limit(100).lean();
     return res.json({ success: true, comments });
-  } catch (error) { return res.status(500).json({ error: (error as Error).message }); }
+  } catch (error) { return sendServerError(res, error); }
 });
 
-router.get('/:questionId/:type', async (req: Request, res: Response): Promise<any> => {
+router.get('/:questionId/:type', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, type } = req.params;
     const language = getAnswerLanguage(req.query.language);
-    const answer = await Answer.findOne({ questionId, type, language: language === 'en' ? { $in: ['en', null] } : language });
+    const answer = await Answer.findOne({
+      questionId,
+      type,
+      language: language === 'en' ? { $in: ['en', null] } : language,
+      ...PUBLIC_ANSWER_VISIBILITY,
+    });
 
     if (!answer) {
       return res.status(404).json({ error: 'Answer not found' });
@@ -308,7 +330,7 @@ router.get('/:questionId/:type', async (req: Request, res: Response): Promise<an
 
     return res.json({ success: true, answer: await hydrateAnswerContent(answer.toObject()) });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -316,29 +338,40 @@ router.get('/:questionId/:type', async (req: Request, res: Response): Promise<an
  * Get answers by semester
  * GET /api/answers/semester/:semester
  */
-router.get('/by-semester/:semester', async (req: Request, res: Response): Promise<any> => {
+router.get('/by-semester/:semester', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
+    const semester = parseInt(req.params.semester, 10);
+    if (!Number.isInteger(semester) || semester < 1 || semester > 6) {
+      return res.status(400).json({ error: 'Invalid semester' });
+    }
     const { subject, type, skip = 0, limit = 50 } = req.query;
 
-    const query: any = {};
-    if (subject) query.subject = subject;
+    const questionFilter: Record<string, unknown> = { semester };
+    if (subject) questionFilter.subject = subject;
+    const questionIds = await Question.find(questionFilter).distinct('_id');
+
+    const query: any = { questionId: { $in: questionIds }, ...PUBLIC_ANSWER_VISIBILITY };
     if (type) query.type = type;
 
-    const answers = await Answer.find(query)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
-      .sort({ createdAt: -1 });
+    const { offset, pageSize } = parsePagination(skip, limit, 50, 100);
+    const [answers, total] = await Promise.all([
+      Answer.find(query)
+        .skip(offset)
+        .limit(pageSize)
+        .sort({ createdAt: -1 }),
+      Answer.countDocuments(query),
+    ]);
 
-    const total = await Answer.countDocuments(query);
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
     return res.json({
       success: true,
-      answers,
+      answers: hydratedAnswers,
       total,
-      page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
+      page: Math.floor(offset / pageSize) + 1,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -346,24 +379,29 @@ router.get('/by-semester/:semester', async (req: Request, res: Response): Promis
  * Get verified answers
  * GET /api/answers/verified/list
  */
-router.get('/verified/list', async (req: Request, res: Response): Promise<any> => {
+router.get('/verified/list', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { skip = 0, limit = 50 } = req.query;
+    const { offset, pageSize } = parsePagination(skip, limit, 50, 100);
+    const query = { verified: true, ...PUBLIC_ANSWER_VISIBILITY };
 
-    const answers = await Answer.find({ verified: true })
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
-      .sort({ qualityScore: -1 });
+    const [answers, total] = await Promise.all([
+      Answer.find(query)
+        .skip(offset)
+        .limit(pageSize)
+        .sort({ qualityScore: -1 }),
+      Answer.countDocuments(query),
+    ]);
 
-    const total = await Answer.countDocuments({ verified: true });
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
     return res.json({
       success: true,
-      answers,
+      answers: hydratedAnswers,
       total,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -371,7 +409,7 @@ router.get('/verified/list', async (req: Request, res: Response): Promise<any> =
  * Search answers
  * GET /api/answers/search
  */
-router.get('/search', async (req: Request, res: Response): Promise<any> => {
+router.get('/search', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { query, subject, difficulty, skip = 0, limit = 20 } = req.query;
 
@@ -381,25 +419,30 @@ router.get('/search', async (req: Request, res: Response): Promise<any> => {
 
     const searchQuery: any = {
       $text: { $search: query as string },
+      ...PUBLIC_ANSWER_VISIBILITY,
     };
 
     if (subject) searchQuery.subject = subject;
     if (difficulty) searchQuery.difficulty = difficulty;
 
-    const answers = await Answer.find(searchQuery)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string))
-      .sort({ score: { $meta: 'textScore' } });
+    const { offset, pageSize } = parsePagination(skip, limit, 20, 100);
+    const [answers, total] = await Promise.all([
+      Answer.find(searchQuery)
+        .skip(offset)
+        .limit(pageSize)
+        .sort({ score: { $meta: 'textScore' } }),
+      Answer.countDocuments(searchQuery),
+    ]);
 
-    const total = await Answer.countDocuments(searchQuery);
+    const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
 
     return res.json({
       success: true,
-      answers,
+      answers: hydratedAnswers,
       total,
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -414,16 +457,20 @@ router.get('/search', async (req: Request, res: Response): Promise<any> => {
 router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
+    if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
     const { verified, qualityScore, reviewStatus, reviewNotes, legalStatus, legalReviewNote, lastVerifiedAt } = req.body;
 
     const existing = await Answer.findById(answerId);
     if (!existing) return res.status(404).json({ error: 'Answer not found' });
-    const nextReviewStatus = reviewStatus || (verified === false ? 'review_required' : 'approved');
+    const nextReviewStatus = ['approved', 'review_required'].includes(reviewStatus)
+      ? reviewStatus
+      : (verified === false ? 'review_required' : 'approved');
+    const parsedQualityScore = typeof qualityScore === 'number' && Number.isFinite(qualityScore) ? qualityScore : undefined;
     const answer = await Answer.findByIdAndUpdate(
       answerId,
       {
         verified: verified !== undefined ? verified : true,
-        qualityScore: qualityScore || undefined,
+        qualityScore: parsedQualityScore,
         reviewStatus: nextReviewStatus,
         ...(existing.translationStatus ? { translationStatus: nextReviewStatus === 'approved' ? 'approved' : nextReviewStatus === 'review_required' ? 'review_required' : 'rejected' } : {}),
         reviewNotes: typeof reviewNotes === 'string' ? reviewNotes : undefined,
@@ -442,7 +489,7 @@ router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor
 
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -454,6 +501,7 @@ router.patch('/:answerId/verify', authenticate, requireRole('admin', 'instructor
 router.post('/:answerId/ratings', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
+    if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
     const rating = Number(req.body.rating);
     const comment = typeof req.body.comment === 'string' ? req.body.comment.trim().slice(0, 2000) : undefined;
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'Rating must be an integer from 1 to 5' });
@@ -481,7 +529,7 @@ router.post('/:answerId/ratings', authenticate, async (req: Request, res: Respon
     }
     await answer.save();
     return res.json({ success: true, ratingAverage: answer.ratingAverage, ratingCount: count, autoApproved });
-  } catch (error) { return res.status(500).json({ error: (error as Error).message }); }
+  } catch (error) { return sendServerError(res, error); }
 });
 
 /**
@@ -491,6 +539,7 @@ router.post('/:answerId/ratings', authenticate, async (req: Request, res: Respon
 router.patch('/:answerId', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
+    if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
     const existing = await Answer.findById(answerId);
     if (!existing) return res.status(404).json({ error: 'Answer not found' });
     const allowed = ['text', 'formattedContent', 'keyPoints', 'studyTips', 'targetMarks', 'language', 'reviewStatus', 'reviewNotes', 'legalStatus', 'legalReviewNote', 'verified', 'qualityScore'];
@@ -515,7 +564,7 @@ router.patch('/:answerId', authenticate, requireRole('admin', 'instructor'), asy
 
     return res.json({ success: true, answer });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -526,6 +575,7 @@ router.patch('/:answerId', authenticate, requireRole('admin', 'instructor'), asy
 router.delete('/:answerId', authenticate, requireRole('admin', 'instructor'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { answerId } = req.params;
+    if (!mongoose.isValidObjectId(answerId)) return res.status(400).json({ error: 'Invalid answer id' });
 
     const answer = await Answer.findByIdAndDelete(answerId);
 
@@ -533,9 +583,15 @@ router.delete('/:answerId', authenticate, requireRole('admin', 'instructor'), as
       return res.status(404).json({ error: 'Answer not found' });
     }
 
+    if (answer.contentStorage?.provider === 'r2') {
+      await deleteAnswerContent(answer.contentStorage).catch((err) => {
+        console.error('Failed to delete R2 answer content:', err);
+      });
+    }
+
     return res.json({ success: true, message: 'Answer deleted successfully' });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -575,7 +631,7 @@ router.get('/stats', async (_req: Request, res: Response): Promise<any> => {
       ),
     });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 

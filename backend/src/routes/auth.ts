@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { IUser, User } from '../models/User';
 import { authenticate, createAccessToken } from '../middleware/auth';
+import { sendServerError } from '../middleware/security';
 import { sendPasswordResetEmail } from '../services/emailService';
 import { verifyTurnstile } from '../middleware/turnstile';
 import { isAnswerLanguage } from '../config/languages';
@@ -64,7 +65,7 @@ router.post('/register', async (req: Request, res: Response): Promise<any> => {
     const responseUser = publicUser(user);
     return res.status(201).json({ user: responseUser, token: createAccessToken(responseUser) });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
@@ -103,7 +104,7 @@ router.post('/login', async (req: Request, res: Response): Promise<any> => {
     const responseUser = publicUser(user);
     return res.json({ user: responseUser, token: createAccessToken(responseUser) });
   } catch (error) {
-    return res.status(500).json({ error: (error as Error).message });
+    return sendServerError(res, error);
   }
 });
 
