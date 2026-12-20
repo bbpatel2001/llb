@@ -9,6 +9,14 @@ import { Question } from '../models/Question';
 import { answerContentKey, isR2AnswerStorageEnabled, putAnswerContent } from '../services/answerContentStorage';
 
 dotenv.config();
+if (process.env.IMPORT_TARGET === 'production') {
+  const credentialPath = fs.existsSync(path.resolve(process.cwd(), 'eduction-atlas-credentials.env'))
+    ? path.resolve(process.cwd(), 'eduction-atlas-credentials.env')
+    : path.resolve(process.cwd(), '../eduction-atlas-credentials.env');
+  dotenv.config({ path: credentialPath, override: true });
+  process.env.MONGODB_URI = '';
+  process.env.MONGODB_DB_NAME = 'llb_platform';
+}
 
 const LABEL = process.env.IMPORTANT_QUESTION_LABEL || 'IMP-Dec-26';
 const DEFAULT_ROOT = path.join(process.env.USERPROFILE || process.env.HOME || '.', 'Downloads');
