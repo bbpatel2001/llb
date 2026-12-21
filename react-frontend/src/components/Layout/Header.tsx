@@ -35,7 +35,7 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
         <Link to={user ? '/dashboard' : '/'} className="shrink-0"><BrandMark /></Link>
         <div className="hidden text-[10px] leading-3 text-slate-400 xl:block">{t('headerTagline')}</div>
 
-        {!user && <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex" aria-label="Public navigation"><Link to="/about" className="hover:text-primary-700">About</Link><a href="/#features" className="hover:text-primary-700">Features</a><a href="/#study-loop" className="hover:text-primary-700">How it works</a><Link to="/contact" className="hover:text-primary-700">Contact</Link></nav>}
+        {!user && <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex" aria-label="Public navigation"><Link to="/exam-schedule" className="hover:text-primary-700">Exam Schedule</Link><Link to="/about" className="hover:text-primary-700">About</Link><a href="/#features" className="hover:text-primary-700">Features</a><a href="/#study-loop" className="hover:text-primary-700">How it works</a><Link to="/contact" className="hover:text-primary-700">Contact</Link></nav>}
 
         <form onSubmit={submitSearch} className={`${user ? 'hidden md:block' : 'hidden'} relative ml-auto w-full max-w-[490px]`}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

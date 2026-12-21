@@ -6,6 +6,7 @@ import {
   BrainCircuit,
   ClipboardList,
   CreditCard,
+  CalendarDays,
   FileText,
   Globe2,
   GraduationCap,
@@ -72,6 +73,7 @@ const navigationGroups: SidebarGroup[] = [
       { label: 'Case Laws', to: '/case-laws', icon: Scale },
       { label: 'Articles', to: '/articles', icon: FileText },
       { label: 'Blogs', to: '/blogs', icon: Newspaper },
+      { label: 'Exam Schedule', to: '/exam-schedule', icon: CalendarDays },
     ],
   },
   {

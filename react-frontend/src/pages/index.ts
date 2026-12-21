@@ -42,3 +42,4 @@ export { AdminPaidFeaturesEditorPage } from './AdminPaidFeaturesEditorPage';
 export { AdminPaidFeaturesManagerPage } from './AdminPaidFeaturesManagerPage';
 export { AdminRolesPage } from './AdminRolesPage';
 export { AdminWatermarkPage } from './AdminWatermarkPage';
+export { ExamSchedulePage } from './ExamSchedulePage';

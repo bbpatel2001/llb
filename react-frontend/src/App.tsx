@@ -30,6 +30,7 @@ import {
   AdminRolesPage,
   AdminWatermarkPage,
   AdminPaidFeaturesManagerPage,
+  ExamSchedulePage,
   AdminDashboardPage,
   AdminAnswerComposerPage,
   PricingPage,
@@ -158,6 +159,7 @@ function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/exam-schedule" element={<ExamSchedulePage />} />
             <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>

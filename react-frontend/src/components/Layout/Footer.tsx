@@ -20,6 +20,7 @@ export function Footer() {
               <li><Link to="/" className="hover:text-primary-400 transition">{t('home')}</Link></li>
               <li><Link to="/papers" className="hover:text-primary-400 transition">{t('papers')}</Link></li>
               <li><Link to="/study" className="hover:text-primary-400 transition">{t('study')}</Link></li>
+              <li><Link to="/exam-schedule" className="hover:text-primary-400 transition">Exam Schedule</Link></li>
               <li><Link to="/flashcards" className="hover:text-primary-400 transition">{t('flashcards')}</Link></li>
             </ul>
           </div>
