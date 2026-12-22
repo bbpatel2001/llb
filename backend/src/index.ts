@@ -23,6 +23,7 @@ import blogRoutes from "./routes/blogs";
 import contactRoutes from "./routes/contact";
 import featureRoutes from "./routes/features";
 import paymentRoutes from "./routes/payments";
+import barEnrollmentRoutes from "./routes/barEnrollment";
 import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
 import { authenticate, isPrivileged, requirePaidFeature, scopedSemester } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
@@ -103,6 +104,7 @@ app.use("/api/answers", answerRoutes);
 // ROUTES - Quizzes
 // ============================================================================
 app.use("/api/quizzes", quizRoutes);
+app.use("/api/bar-enrollment", barEnrollmentRoutes);
 
 // Health check
 app.get("/api/health", (_req: Request, res: Response) => {

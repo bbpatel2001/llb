@@ -74,6 +74,7 @@ const navigationGroups: SidebarGroup[] = [
       { label: 'Articles', to: '/articles', icon: FileText },
       { label: 'Blogs', to: '/blogs', icon: Newspaper },
       { label: 'Exam Schedule', to: '/exam-schedule', icon: CalendarDays },
+      { label: 'AIBE & Bar Enrollment', to: '/bar-enrollment', icon: ShieldCheck },
     ],
   },
   {

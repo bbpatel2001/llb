@@ -45,6 +45,7 @@ import {
   ArticleDetailPage,
   BlogsPage,
   BlogDetailPage,
+  BarEnrollmentPage,
   NotFound,
 } from '@/pages';
 
@@ -160,6 +161,7 @@ function App() {
             <Route path="/about" element={<AboutPage />} />
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/exam-schedule" element={<ExamSchedulePage />} />
+            <Route path="/bar-enrollment" element={<BarEnrollmentPage />} />
             <Route path="*" element={<NotFound />} />
             </Routes>
           </AppShell>
