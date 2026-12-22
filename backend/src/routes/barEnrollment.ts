@@ -55,7 +55,12 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   const allQuestions = await getAibeQuestionsFromR2();
   const filtered = mode === 'practice' && subjectKey && subjectKey !== 'all'
     ? allQuestions.filter((q) => q.subjectKey === subjectKey)
-    : allQuestions;
+    : [...allQuestions];
+
+  for (let i = filtered.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+  }
 
   const questions = filtered.slice(0, limit).map((q) => {
     const tr = lang !== 'en' ? q.translations?.[lang] : undefined;
