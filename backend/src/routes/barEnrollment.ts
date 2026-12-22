@@ -4,6 +4,7 @@ import {
   getBarEnrollmentDocContent,
 } from '../services/barEnrollmentDocsService';
 import { authenticate, isPrivileged } from '../middleware/auth';
+import { isPaidFeatureEnforcementEnabled } from '../services/featureAccessService';
 import {
   getAibeQuestionsFromR2,
   importAibeQuestions,
@@ -39,7 +40,13 @@ router.get('/docs/:slug/download', async (req: Request, res: Response) => {
   res.send(result.content);
 });
 
-router.get('/practice/questions', async (req: Request, res: Response) => {
+router.get('/practice/questions', authenticate, async (req: Request, res: Response) => {
+  if (isPaidFeatureEnforcementEnabled() && !isPrivileged(req.user)) {
+    const access = req.user?.aibeAccess;
+    if (access?.status !== 'active' || !access.validUntil || new Date(access.validUntil) <= new Date()) {
+      return res.status(402).json({ error: 'AIBE Practice Access requires the ₹400 AIBE add-on', code: 'AIBE_PAYMENT_REQUIRED' });
+    }
+  }
   const mode = req.query.mode === 'mock' ? 'mock' : 'practice';
   const subjectKey = typeof req.query.subject === 'string' ? req.query.subject.trim() : '';
   const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
@@ -67,7 +74,7 @@ router.get('/practice/questions', async (req: Request, res: Response) => {
     new Map(allQuestions.map((q) => [q.subjectKey || 'general', q.subject])).entries(),
   ).map(([key, label]) => ({ key, label }));
 
-  res.json({
+  return res.json({
     mode,
     durationMinutes: mode === 'mock' ? 210 : 0,
     totalAvailable: filtered.length,
