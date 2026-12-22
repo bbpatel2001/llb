@@ -4,6 +4,8 @@ import {
   getBarEnrollmentDocContent,
 } from '../services/barEnrollmentDocsService';
 import { AIBE_SAMPLE_QUESTIONS } from '../data/aibeSampleQuestions';
+import { authenticate, isPrivileged } from '../middleware/auth';
+import { importAibeQuestions, RawAibeQuestion } from '../services/aibeImportPipelineService';
 
 const router = Router();
 
@@ -54,6 +56,29 @@ router.get('/practice/questions', (req: Request, res: Response) => {
     subjects,
     questions: pool.slice(0, limit),
   });
+});
+
+router.post('/admin/import', authenticate, isPrivileged, async (req: Request, res: Response) => {
+  const { questions, translate, createMockQuiz, quizTitle } = req.body as {
+    questions?: RawAibeQuestion[];
+    translate?: boolean;
+    createMockQuiz?: boolean;
+    quizTitle?: string;
+  };
+
+  if (!Array.isArray(questions) || questions.length === 0) {
+    res.status(400).json({ error: 'questions array is required' });
+    return;
+  }
+
+  const result = await importAibeQuestions(questions, {
+    translate: Boolean(translate),
+    createMockQuiz: Boolean(createMockQuiz),
+    quizTitle,
+    createdBy: req.user?.id || 'admin',
+  });
+
+  res.json(result);
 });
 
 export default router;
