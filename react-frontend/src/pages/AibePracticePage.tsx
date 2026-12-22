@@ -126,6 +126,17 @@ export function AibePracticePage() {
     setMarkedForReview((prev) => ({ ...prev, [questionId]: !prev[questionId] }));
   };
 
+  const handleSubmitExam = () => {
+    setSubmitted(true);
+    api.post('/api/bar-enrollment/practice/submit', {
+      mode,
+      score: scoreSummary.correct,
+      totalMarks: scoreSummary.total,
+      percentage: scoreSummary.percentage,
+      passed: scoreSummary.passed,
+    }).catch(() => {});
+  };
+
   const resetSession = () => {
     setAnswers({});
     setMarkedForReview({});
@@ -231,7 +242,7 @@ export function AibePracticePage() {
           {mode === 'mock' && !submitted && questions.length > 0 && (
             <button
               type="button"
-              onClick={() => setSubmitted(true)}
+              onClick={handleSubmitExam}
               className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
             >
               {t('barEnrollment.practice.submitExamBtn')}
