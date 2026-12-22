@@ -52,17 +52,60 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
 
-  const allQuestions = await getAibeQuestionsFromR2();
-  const filtered = mode === 'practice' && subjectKey && subjectKey !== 'all'
-    ? allQuestions.filter((q) => q.subjectKey === subjectKey)
-    : [...allQuestions];
+const AIBE_SUBJECT_WEIGHTAGE: Array<{ key: string; count: number }> = [
+  { key: 'constitutional', count: 10 },
+  { key: 'bnssCrpc', count: 10 },
+  { key: 'cpc', count: 10 },
+  { key: 'bnsIpc', count: 8 },
+  { key: 'bsaEvidence', count: 8 },
+  { key: 'familyLaw', count: 8 },
+  { key: 'contractProperty', count: 8 },
+  { key: 'tortConsumer', count: 5 },
+  { key: 'adr', count: 4 },
+  { key: 'pil', count: 4 },
+  { key: 'ethics', count: 4 },
+  { key: 'labour', count: 4 },
+  { key: 'taxation', count: 4 },
+  { key: 'adminLaw', count: 3 },
+  { key: 'companyLaw', count: 2 },
+  { key: 'environmentLaw', count: 2 },
+  { key: 'cyberLaw', count: 2 },
+  { key: 'landAcquisition', count: 2 },
+  { key: 'ipr', count: 2 },
+];
 
-  for (let i = filtered.length - 1; i > 0; i -= 1) {
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
-    [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+  const allQuestions = await getAibeQuestionsFromR2();
+  let selected;
+
+  if (mode === 'mock') {
+    const pickedIds = new Set<string>();
+    const weighted: typeof allQuestions = [];
+    for (const { key, count } of AIBE_SUBJECT_WEIGHTAGE) {
+      const subjectPool = shuffleArray(allQuestions.filter((q) => (q.subjectKey || 'general') === key));
+      for (const q of subjectPool.slice(0, count)) {
+        weighted.push(q);
+        pickedIds.add(q.id);
+      }
+    }
+    const remainingPool = shuffleArray(allQuestions.filter((q) => !pickedIds.has(q.id)));
+    selected = shuffleArray([...weighted, ...remainingPool.slice(0, Math.max(0, limit - weighted.length))]).slice(0, limit);
+  } else {
+    const filtered = subjectKey && subjectKey !== 'all'
+      ? allQuestions.filter((q) => q.subjectKey === subjectKey)
+      : allQuestions;
+    selected = shuffleArray(filtered).slice(0, limit);
   }
 
-  const questions = filtered.slice(0, limit).map((q) => {
+  const questions = selected.map((q) => {
     const tr = lang !== 'en' ? q.translations?.[lang] : undefined;
     return {
       id: q.id,
@@ -82,7 +125,7 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   return res.json({
     mode,
     durationMinutes: mode === 'mock' ? 210 : 0,
-    totalAvailable: filtered.length,
+    totalAvailable: allQuestions.length,
     subjects,
     questions,
   });
