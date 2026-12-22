@@ -3,9 +3,13 @@ import {
   BAR_ENROLLMENT_DOCS,
   getBarEnrollmentDocContent,
 } from '../services/barEnrollmentDocsService';
-import { AIBE_SAMPLE_QUESTIONS } from '../data/aibeSampleQuestions';
 import { authenticate, isPrivileged } from '../middleware/auth';
-import { importAibeQuestions, RawAibeQuestion } from '../services/aibeImportPipelineService';
+import {
+  getAibeQuestionsFromR2,
+  importAibeQuestions,
+  RawAibeQuestion,
+} from '../services/aibeImportPipelineService';
+import { AnswerLanguage } from '../config/languages';
 
 const router = Router();
 
@@ -35,35 +39,44 @@ router.get('/docs/:slug/download', async (req: Request, res: Response) => {
   res.send(result.content);
 });
 
-router.get('/practice/questions', (req: Request, res: Response) => {
+router.get('/practice/questions', async (req: Request, res: Response) => {
   const mode = req.query.mode === 'mock' ? 'mock' : 'practice';
   const subjectKey = typeof req.query.subject === 'string' ? req.query.subject.trim() : '';
+  const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
 
-  let pool = AIBE_SAMPLE_QUESTIONS;
-  if (mode === 'practice' && subjectKey && subjectKey !== 'all') {
-    pool = pool.filter((q) => q.subjectKey === subjectKey);
-  }
+  const allQuestions = await getAibeQuestionsFromR2();
+  const filtered = mode === 'practice' && subjectKey && subjectKey !== 'all'
+    ? allQuestions.filter((q) => q.subjectKey === subjectKey)
+    : allQuestions;
+
+  const questions = filtered.slice(0, limit).map((q) => ({
+    id: q.id,
+    subject: q.subject,
+    subjectKey: q.subjectKey || 'general',
+    question: q.question,
+    options: q.options,
+    correctIndex: q.correctIndex,
+    explanation: q.translations?.[lang]?.explanation || q.explanation || '',
+  }));
 
   const subjects = Array.from(
-    new Map(AIBE_SAMPLE_QUESTIONS.map((q) => [q.subjectKey, q.subject])).entries(),
+    new Map(allQuestions.map((q) => [q.subjectKey || 'general', q.subject])).entries(),
   ).map(([key, label]) => ({ key, label }));
 
   res.json({
     mode,
     durationMinutes: mode === 'mock' ? 210 : 0,
-    totalAvailable: pool.length,
+    totalAvailable: filtered.length,
     subjects,
-    questions: pool.slice(0, limit),
+    questions,
   });
 });
 
 router.post('/admin/import', authenticate, isPrivileged, async (req: Request, res: Response) => {
-  const { questions, translate, createMockQuiz, quizTitle } = req.body as {
+  const { questions, translate } = req.body as {
     questions?: RawAibeQuestion[];
     translate?: boolean;
-    createMockQuiz?: boolean;
-    quizTitle?: string;
   };
 
   if (!Array.isArray(questions) || questions.length === 0) {
@@ -73,9 +86,6 @@ router.post('/admin/import', authenticate, isPrivileged, async (req: Request, re
 
   const result = await importAibeQuestions(questions, {
     translate: Boolean(translate),
-    createMockQuiz: Boolean(createMockQuiz),
-    quizTitle,
-    createdBy: req.user?.id || 'admin',
   });
 
   res.json(result);

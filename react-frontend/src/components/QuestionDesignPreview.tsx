@@ -5,9 +5,11 @@ import { AdminQuestionEditor } from './AdminQuestionEditor';
 import { AnswerReviewPanel } from './Answers/AnswerReviewPanel';
 import { AdminRelatedQuestionsPanel } from './AdminRelatedQuestionsPanel';
 import { AdminTranslationPanel } from './Answers/AdminTranslationPanel';
+import { TextToSpeechButton } from './Answers/TextToSpeechButton';
 import { QuestionSuggestionPanel } from './QuestionSuggestionPanel';
 import { StudyActions } from './StudyActions';
 import { User } from '@/types';
+import { cleanQuestionText } from '@/lib/questionText';
 
 type AnswerMarkBand = '5' | '15' | '20-25';
 
@@ -160,6 +162,9 @@ export function QuestionDesignPreview({
               {isSharedAnswer && <div className="border-b border-purple-100 bg-purple-50 px-5 py-3 text-sm text-purple-900 sm:px-8">{isGujarati ? 'આ જ canonical answer સમાન યુનિવર્સિટી પ્રશ્ન સાથે જોડાયેલો છે.' : 'This canonical answer is shared with an equivalent university question.'}{sharedAnswerQuestion && <Link className="ml-1 font-semibold underline" to={`/questions/${sharedAnswerQuestion._id}`}>{isGujarati ? 'મૂળ પ્રશ્ન જુઓ' : 'View linked question'}</Link>}</div>}
               <div className="border-b border-slate-100 px-5 py-4 text-sm leading-7 text-slate-700">{isGujarati ? 'મુખ્ય મુદ્દાઓ અને કાયદાકીય જોગવાઈઓ સાથે પરીક્ષા માટે તૈયાર કરેલો જવાબ.' : 'Exam-ready answer with the key legal provisions and analysis.'}</div>
               <div className="space-y-4 px-5 py-6 text-[1.02rem] leading-8 text-slate-800 sm:px-8">
+                <div className="flex justify-end">
+                  <TextToSpeechButton text={`${text}.\n\n${answerText(answer)}`} language={locale} />
+                </div>
                 {answerBlocks.map((paragraph, index) => {
                   if (comparisonHeadingIndex >= 0 && index > comparisonHeadingIndex && (comparisonEndIndex < 0 || index < comparisonEndIndex)) return null;
                   if (index === comparisonHeadingIndex) {

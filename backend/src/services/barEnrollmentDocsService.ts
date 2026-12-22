@@ -164,31 +164,23 @@ export function getBarEnrollmentDocMeta(slug: string): BarEnrollmentDocMeta | un
 export async function getBarEnrollmentDocContent(slug: string): Promise<{
   meta: BarEnrollmentDocMeta;
   content: string;
-  source: 'r2' | 'fallback';
+  source: 'r2';
 } | null> {
   const meta = getBarEnrollmentDocMeta(slug);
   if (!meta) return null;
 
-  if (isR2Configured()) {
-    try {
-      const result = await getR2Client().send(new GetObjectCommand({
-        Bucket: process.env.R2_BUCKET!.trim(),
-        Key: meta.r2Key,
-      }));
-      if (result.Body) {
-        const content = await result.Body.transformToString();
-        if (content) {
-          return { meta, content, source: 'r2' };
-        }
-      }
-    } catch {
-      // Fall back to built-in content if object is not yet uploaded to R2
-    }
+  if (!isR2Configured()) {
+    throw new Error('R2 environment variables are not configured');
   }
 
-  const fallback = FALLBACK_CONTENT[slug];
-  if (!fallback) return null;
-  return { meta, content: fallback, source: 'fallback' };
+  const result = await getR2Client().send(new GetObjectCommand({
+    Bucket: process.env.R2_BUCKET!.trim(),
+    Key: meta.r2Key,
+  }));
+  if (!result.Body) return null;
+  const content = await result.Body.transformToString();
+  if (!content) return null;
+  return { meta, content, source: 'r2' };
 }
 
 export async function uploadBarEnrollmentDocsToR2(): Promise<{ uploaded: string[] }> {

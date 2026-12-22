@@ -51,8 +51,9 @@ export async function getFeatureConfig(key: string) {
 export async function canAccessFeature(req: Request, key: string): Promise<{ allowed: boolean; reason?: 'feature_disabled' | 'payment_required'; feature: Awaited<ReturnType<typeof getFeatureConfig>> }> {
   const feature = await getFeatureConfig(key);
   if (!isPaidFeatureEnforcementEnabled()) return { allowed: true, feature };
+  if (isPrivileged(req.user)) return { allowed: true, feature };
   if (!(feature.allowedRoles as readonly string[]).includes(req.user?.role || '')) return { allowed: false, reason: 'payment_required', feature };
-  if (!feature.enabled && !isPrivileged(req.user)) return { allowed: false, reason: 'feature_disabled', feature };
-  if (isPrivileged(req.user) || !feature.requiresPayment || hasActiveSubscription(req.user)) return { allowed: true, feature };
+  if (!feature.enabled) return { allowed: false, reason: 'feature_disabled', feature };
+  if (!feature.requiresPayment || hasActiveSubscription(req.user)) return { allowed: true, feature };
   return { allowed: false, reason: 'payment_required', feature };
 }

@@ -38,7 +38,7 @@ function formatTimer(seconds: number): string {
 }
 
 export function AibePracticePage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [mode, setMode] = useState<TestMode>('mock');
   const [category, setCategory] = useState<Category>('general');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
@@ -66,6 +66,7 @@ export function AibePracticePage() {
         params: {
           mode,
           subject: mode === 'practice' ? selectedSubject : 'all',
+          lang: locale,
           limit: mode === 'mock' ? 100 : 50,
         },
       })
@@ -86,7 +87,7 @@ export function AibePracticePage() {
     return () => {
       active = false;
     };
-  }, [mode, selectedSubject]);
+  }, [mode, selectedSubject, locale]);
 
   useEffect(() => {
     if (mode !== 'mock' || submitted || loading || questions.length === 0) return undefined;

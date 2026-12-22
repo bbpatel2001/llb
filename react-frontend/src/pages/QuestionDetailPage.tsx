@@ -10,6 +10,8 @@ import { AdminRelatedQuestionsPanel } from '@/components/AdminRelatedQuestionsPa
 import { AdminQuestionEditor } from '@/components/AdminQuestionEditor';
 import { QuestionSuggestionPanel } from '@/components/QuestionSuggestionPanel';
 import { QuestionDesignPreview } from '@/components/QuestionDesignPreview';
+import { TextToSpeechButton } from '@/components/Answers/TextToSpeechButton';
+import { cleanQuestionText } from '@/lib/questionText';
 import { formatMarks, getErrorMessage } from '@/lib/utils';
 import { useLocale } from '@/context/LocaleContext';
 import { useAuth } from '@/context/AuthContext';
@@ -90,6 +92,15 @@ function FormattedBlocks({ blocks }: { blocks: NonNullable<Answer['formattedCont
   })}</div>;
 }
 
+function answerTextForSpeech(answer: Answer): string {
+  if (answer.formattedContent?.length) {
+    return answer.formattedContent.map((block) => block.type === 'table'
+      ? (block.rows || []).map((row) => row.join(', ')).join('. ')
+      : block.text || '').filter(Boolean).join('\n');
+  }
+  return normalizeAnswerText(answer.text || answer.answer || '');
+}
+
 function localizedSubject(subject: string, locale: string): string {
   if (locale !== 'gu') return subject;
   if (/constitutional history/i.test(subject)) return 'ફાઉન્ડેશન-106F ભારતનો બંધારણીય ઇતિહાસ';
@@ -154,7 +165,7 @@ function compactExamDate(month: string | undefined, year: number | undefined): s
 }
 
 function stripLeadingQuestionLabel(value: string): string {
-  const text = value.trim();
+  const text = cleanQuestionText(value);
   if (/^(?:question|q|પ્રશ્ન)\s*\d+(?:\s*\([A-Za-z0-9]+\))?\s*$/i.test(text)) return '';
   return text.replace(/^\s*(?:(?:question|q|પ્રશ્ન)\s*)?\d+(?:\s*\([A-Za-z0-9]+\))?\s*[.):\-]\s*/i, '').trim();
 }
@@ -771,7 +782,10 @@ export function QuestionDetailPage() {
                     <div className="p-6 space-y-6 bg-white">
                       {/* Main Answer Text */}
                       <div>
-                        <h4 className="font-semibold text-gray-900 mb-3 text-sm">{t('completeAnswer')}</h4>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                          <h4 className="font-semibold text-gray-900 text-sm">{t('completeAnswer')}</h4>
+                          <TextToSpeechButton text={`${displayQuestionText}.\n\n${answerTextForSpeech(answer)}`} language={locale} />
+                        </div>
                         {answer.formattedContent?.length ? <FormattedBlocks blocks={answer.formattedContent} /> : <FormattedAnswer text={normalizeAnswerText(answer.text || answer.answer || '')} />}
                       </div>
 

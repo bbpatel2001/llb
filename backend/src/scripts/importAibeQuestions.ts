@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { connectDB } from '../config/database';
 import { importAibeQuestions, RawAibeQuestion } from '../services/aibeImportPipelineService';
 
 dotenv.config();
@@ -11,10 +10,9 @@ async function main() {
   const fileIdx = args.indexOf('--file');
   const filePath = fileIdx >= 0 ? args[fileIdx + 1] : undefined;
   const translate = args.includes('--translate');
-  const createMockQuiz = args.includes('--create-quiz');
 
   if (!filePath) {
-    console.error('Usage: npx ts-node src/scripts/importAibeQuestions.ts --file <questions.json> [--translate] [--create-quiz]');
+    console.error('Usage: npx tsx src/scripts/importAibeQuestions.ts --file <questions.json> [--translate]');
     process.exit(1);
   }
 
@@ -24,13 +22,12 @@ async function main() {
     throw new Error('Input JSON must be an array of AIBE questions');
   }
 
-  await connectDB();
-  const result = await importAibeQuestions(raw, { translate, createMockQuiz });
-  console.log('AIBE Import Summary:', JSON.stringify(result, null, 2));
+  const result = await importAibeQuestions(raw, { translate });
+  console.log('AIBE R2 Import Summary:', JSON.stringify(result, null, 2));
   process.exit(0);
 }
 
 main().catch((err) => {
-  console.error('AIBE import failed:', err);
+  console.error('AIBE R2 import failed:', err);
   process.exit(1);
 });
