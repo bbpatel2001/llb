@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookOpen,
   CheckCircle2,
@@ -81,6 +82,14 @@ export function BarEnrollmentPage() {
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-200 sm:text-base">
           {t('barEnrollment.subtitle')}
         </p>
+        <div className="mt-5">
+          <Link
+            to="/bar-enrollment/practice"
+            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100"
+          >
+            <span>{t('barEnrollment.practice.ctaButton')}</span>
+          </Link>
+        </div>
       </section>
 
       {/* 1. AIBE vs. State Bar Enrollment */}
