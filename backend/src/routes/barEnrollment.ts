@@ -151,7 +151,7 @@ router.post('/admin/import', authenticate, isPrivileged, async (req: Request, re
 });
 
 router.post('/practice/submit', authenticate, async (req: Request, res: Response) => {
-  const userId = req.user?.id;
+  const userId = req.user?._id || req.user?.id;
   if (!userId) {
     return res.status(401).json({ error: 'Authentication required' });
   }
