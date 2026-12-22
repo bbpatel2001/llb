@@ -50,15 +50,18 @@ router.get('/practice/questions', async (req: Request, res: Response) => {
     ? allQuestions.filter((q) => q.subjectKey === subjectKey)
     : allQuestions;
 
-  const questions = filtered.slice(0, limit).map((q) => ({
-    id: q.id,
-    subject: q.subject,
-    subjectKey: q.subjectKey || 'general',
-    question: q.question,
-    options: q.options,
-    correctIndex: q.correctIndex,
-    explanation: q.translations?.[lang]?.explanation || q.explanation || '',
-  }));
+  const questions = filtered.slice(0, limit).map((q) => {
+    const tr = lang !== 'en' ? q.translations?.[lang] : undefined;
+    return {
+      id: q.id,
+      subject: q.subject,
+      subjectKey: q.subjectKey || 'general',
+      question: tr?.question || q.question,
+      options: Array.isArray(tr?.options) && tr.options.length === q.options.length ? tr.options : q.options,
+      correctIndex: q.correctIndex,
+      explanation: tr?.explanation || q.explanation || '',
+    };
+  });
 
   const subjects = Array.from(
     new Map(allQuestions.map((q) => [q.subjectKey || 'general', q.subject])).entries(),

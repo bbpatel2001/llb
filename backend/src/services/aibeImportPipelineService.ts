@@ -15,7 +15,11 @@ export interface RawAibeQuestion {
 
 export interface StoredAibeQuestion extends RawAibeQuestion {
   id: string;
-  translations?: Partial<Record<AnswerLanguage, { explanation: string }>>;
+  translations?: Partial<Record<AnswerLanguage, {
+    question: string;
+    options: string[];
+    explanation: string;
+  }>>;
 }
 
 export interface AibeImportOptions {
@@ -100,12 +104,16 @@ export async function importAibeQuestions(
     }
     seen.add(fp);
 
-    const translations: Partial<Record<AnswerLanguage, { explanation: string }>> = {};
+    const translations: Partial<Record<AnswerLanguage, { question: string; options: string[]; explanation: string }>> = {};
     if (options.translate && item.explanation && item.explanation.trim().length > 0) {
       for (const lang of TARGET_LANGUAGES) {
         try {
           const translated = await generateTranslation(item.explanation, lang, 1);
-          translations[lang] = { explanation: translated };
+          translations[lang] = {
+            question: item.question,
+            options: item.options,
+            explanation: translated,
+          };
           translationsGenerated += 1;
         } catch {
           translationErrors += 1;
