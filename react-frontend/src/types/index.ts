@@ -148,12 +148,13 @@ export interface User {
   _id?: string;
   email: string;
   name: string;
-  role: 'student' | 'instructor' | 'admin' | 'content_manager' | 'feature_manager';
+  role: 'student' | 'demo' | 'instructor' | 'admin' | 'content_manager' | 'feature_manager';
   verified: boolean;
   university?: string;
   llbSemester?: number;
   examLanguage?: 'en' | 'gu' | 'mr' | 'hi' | 'ta' | 'te' | 'or' | 'kn';
   subscription?: UserSubscription;
+  aibeAccess?: { status: 'inactive' | 'active' | 'expired'; validUntil?: string };
   purchasedQuizIds?: string[];
   createdAt?: string;
 }
@@ -168,10 +169,20 @@ export interface PaymentPlan {
   features: string[];
 }
 
+export interface AibeAccessPlan {
+  id: 'aibe';
+  name: string;
+  description: string;
+  priceInr: number;
+  amountPaise: number;
+  durationDays: number;
+}
+
 export interface PaymentOrderRecord {
   _id: string;
-  purpose: 'subscription' | 'quiz';
+  purpose: 'subscription' | 'aibe' | 'quiz';
   planId?: 'semester' | 'annual' | 'llb_3year';
+  aibeIncluded?: boolean;
   quizId?: string;
   amount: number;
   currency: 'INR';

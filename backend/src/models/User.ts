@@ -11,6 +11,12 @@ export interface IUserSubscription {
   lastPaymentOrderId?: mongoose.Types.ObjectId;
 }
 
+export interface IUserAibeAccess {
+  status: 'inactive' | 'active' | 'expired';
+  validUntil?: Date;
+  lastPaymentOrderId?: mongoose.Types.ObjectId;
+}
+
 export interface IUser extends Document {
   name: string;
   email: string;
@@ -22,6 +28,7 @@ export interface IUser extends Document {
   llbSemester: number;
   examLanguage: AnswerLanguage;
   subscription?: IUserSubscription;
+  aibeAccess?: IUserAibeAccess;
   purchasedQuizIds?: mongoose.Types.ObjectId[];
   lastLoginAt?: Date;
   loginFailureCount: number;
@@ -70,6 +77,11 @@ const UserSchema = new Schema<IUser>(
     examLanguage: { type: String, enum: ['en', 'gu', 'mr', 'hi', 'ta', 'te', 'or', 'kn'], default: 'en' },
     subscription: {
       plan: { type: String, enum: ['free', 'monthly', 'semester', 'annual', 'llb_3year'], default: 'free' },
+      status: { type: String, enum: ['inactive', 'active', 'expired'], default: 'inactive' },
+      validUntil: Date,
+      lastPaymentOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'PaymentOrder' },
+    },
+    aibeAccess: {
       status: { type: String, enum: ['inactive', 'active', 'expired'], default: 'inactive' },
       validUntil: Date,
       lastPaymentOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'PaymentOrder' },

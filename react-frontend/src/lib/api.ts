@@ -306,7 +306,7 @@ export const recommendationsApi = {
 
 export const paymentsApi = {
   getPlans: () => api.get('/api/payments/plans'),
-  createOrder: (payload: { purpose: 'subscription' | 'quiz'; planId?: 'semester' | 'annual' | 'llb_3year'; quizId?: string }) =>
+  createOrder: (payload: { purpose: 'subscription' | 'aibe' | 'quiz'; planId?: 'semester' | 'annual' | 'llb_3year'; quizId?: string; includeAibe?: boolean }) =>
     api.post('/api/payments/orders', payload),
   verifyPayment: (payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
     api.post('/api/payments/verify', payload),

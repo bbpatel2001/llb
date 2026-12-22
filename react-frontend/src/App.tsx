@@ -112,6 +112,26 @@ function NonAdminClipboardGuard() {
   return null;
 }
 
+function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  const allowed = location.pathname === '/questions'
+    || location.pathname.startsWith('/questions/')
+    || location.pathname === '/pricing';
+
+  if (user?.role === 'demo' && !allowed) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
+        <h1 className="text-2xl font-bold text-amber-950">Subscription required</h1>
+        <p className="mt-3 text-sm leading-6 text-amber-900">This demo account can view only the IMP-Dec-26 questions and their answers.</p>
+        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View subscription plans</a>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -119,6 +139,7 @@ function App() {
         <AuthProvider>
           <NonAdminClipboardGuard />
           <AppShell>
+            <DemoSubscriptionGuard>
             <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<AuthenticatedRoute><DashboardPage /></AuthenticatedRoute>} />
@@ -166,6 +187,7 @@ function App() {
             <Route path="/bar-enrollment/practice" element={<AibePracticePage />} />
             <Route path="*" element={<NotFound />} />
             </Routes>
+            </DemoSubscriptionGuard>
           </AppShell>
         </AuthProvider>
       </LocaleProvider>

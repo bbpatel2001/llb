@@ -1,7 +1,7 @@
 import { Request } from 'express';
 import { PaidFeature } from '../models/PaidFeature';
 import { DEFAULT_ROLES, Role } from '../models/Role';
-import { isPrivileged } from '../middleware/auth';
+import { isDemoUser, isPrivileged } from '../middleware/auth';
 
 export const DEFAULT_PAID_FEATURES = [
   { key: 'question-papers', name: 'Question papers', description: 'Semester question papers and their questions.', enabled: true, requiresPayment: true, allowedRoles: ['admin', 'instructor', 'student'], sortOrder: 10 },
@@ -50,6 +50,9 @@ export async function getFeatureConfig(key: string) {
 
 export async function canAccessFeature(req: Request, key: string): Promise<{ allowed: boolean; reason?: 'feature_disabled' | 'payment_required'; feature: Awaited<ReturnType<typeof getFeatureConfig>> }> {
   const feature = await getFeatureConfig(key);
+  if (isDemoUser(req.user) && !['question-bank', 'answers'].includes(key)) {
+    return { allowed: false, reason: 'payment_required', feature };
+  }
   if (!isPaidFeatureEnforcementEnabled()) return { allowed: true, feature };
   if (isPrivileged(req.user)) return { allowed: true, feature };
   if (!(feature.allowedRoles as readonly string[]).includes(req.user?.role || '')) return { allowed: false, reason: 'payment_required', feature };

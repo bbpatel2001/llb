@@ -9,7 +9,7 @@ import { isAnswerLanguage } from '../config/languages';
 
 const router = Router();
 
-function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'verified' | 'university' | 'llbSemester' | 'examLanguage'>) {
+function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'verified' | 'university' | 'llbSemester' | 'examLanguage' | 'subscription' | 'aibeAccess' | 'purchasedQuizIds'>) {
   return {
     id: user._id.toString(),
     name: user.name,
@@ -19,6 +19,9 @@ function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'role' | 'verif
     university: user.university,
     llbSemester: user.llbSemester,
     examLanguage: user.examLanguage || 'en',
+    subscription: user.subscription || { plan: 'free', status: 'inactive' },
+    aibeAccess: user.aibeAccess || { status: 'inactive' },
+    purchasedQuizIds: (user.purchasedQuizIds || []).map((id) => id.toString()),
   };
 }
 

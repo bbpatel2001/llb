@@ -6,12 +6,14 @@ import { useAuth } from '@/context/AuthContext';
 import { paymentsApi } from '@/lib/api';
 import { loadRazorpayCheckout } from '@/lib/razorpay';
 import { formatDateTime, getErrorMessage } from '@/lib/utils';
-import { PaymentOrderRecord, PaymentPlan } from '@/types';
+import { AibeAccessPlan, PaymentOrderRecord, PaymentPlan } from '@/types';
 
 export function PricingPage() {
   const { user, refreshUser } = useAuth();
   const privileged = user?.role === 'admin' || user?.role === 'instructor';
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
+  const [aibePlan, setAibePlan] = useState<AibeAccessPlan | null>(null);
+  const [includeAibe, setIncludeAibe] = useState<Record<string, boolean>>({});
   const [gatewayEnabled, setGatewayEnabled] = useState(true);
   const [history, setHistory] = useState<PaymentOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +27,7 @@ export function PricingPage() {
       setError(null);
       const plansRes = await paymentsApi.getPlans();
       setPlans(plansRes.data.plans || []);
+      setAibePlan(plansRes.data.aibeAddon || null);
       setGatewayEnabled(Boolean(plansRes.data.enabled));
 
       if (user) {
@@ -44,11 +47,11 @@ export function PricingPage() {
     void loadData();
   }, [loadData]);
 
-  const handleSubscribe = async (plan: PaymentPlan) => {
+  const handleSubscribe = async (plan: PaymentPlan, addAibe = false) => {
     if (!user) return;
     setError(null);
     setSuccessMessage(null);
-    setBusyPlanId(plan.id);
+    setBusyPlanId(`${plan.id}${addAibe ? '-aibe' : ''}`);
 
     try {
       const sdkLoaded = await loadRazorpayCheckout();
@@ -59,6 +62,7 @@ export function PricingPage() {
       const orderRes = await paymentsApi.createOrder({
         purpose: 'subscription',
         planId: plan.id,
+        includeAibe: addAibe,
       });
       const { razorpayOrderId, amount, currency, keyId, description, prefill } = orderRes.data;
 
@@ -79,7 +83,7 @@ export function PricingPage() {
             await paymentsApi.verifyPayment(paymentResponse);
             await refreshUser();
             await loadData();
-            setSuccessMessage(`${plan.name} activated successfully!`);
+            setSuccessMessage(`${plan.name}${addAibe ? ' + AIBE Practice Access' : ''} activated successfully!`);
           } catch (verifyErr) {
             setError(getErrorMessage(verifyErr));
           } finally {
@@ -98,6 +102,35 @@ export function PricingPage() {
       setError(getErrorMessage(err));
       setBusyPlanId(null);
     }
+  };
+
+  const handleAibeOnly = async () => {
+    if (!user || !aibePlan) return;
+    setError(null);
+    setSuccessMessage(null);
+    setBusyPlanId('aibe');
+    try {
+      const sdkLoaded = await loadRazorpayCheckout();
+      if (!sdkLoaded || !window.Razorpay) throw new Error('Could not load Razorpay Checkout. Please check your internet connection.');
+      const orderRes = await paymentsApi.createOrder({ purpose: 'aibe' });
+      const { razorpayOrderId, amount, currency, keyId, description, prefill } = orderRes.data;
+      const rzp = new window.Razorpay({
+        key: keyId, amount, currency, name: 'LLB Knowledge Platform', description,
+        order_id: razorpayOrderId, prefill, theme: { color: '#1d4ed8' },
+        modal: { ondismiss: () => setBusyPlanId(null) },
+        handler: async (paymentResponse) => {
+          try {
+            await paymentsApi.verifyPayment(paymentResponse);
+            await refreshUser();
+            await loadData();
+            setSuccessMessage('AIBE Practice Access activated successfully!');
+          } catch (verifyErr) { setError(getErrorMessage(verifyErr)); }
+          finally { setBusyPlanId(null); }
+        },
+      });
+      rzp.on('payment.failed', (failure) => { setError(failure.error?.description || 'Payment failed. Please try again.'); setBusyPlanId(null); });
+      rzp.open();
+    } catch (err) { setError(getErrorMessage(err)); setBusyPlanId(null); }
   };
 
   if (loading) return <LoadingSpinner />;
@@ -155,10 +188,13 @@ export function PricingPage() {
         </div>
       )}
 
-      {!privileged && <section className="grid gap-6 md:grid-cols-3">
+      {!privileged && <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {plans.map((plan) => {
           const isPopular = plan.id === 'semester';
-          const isBusy = busyPlanId === plan.id;
+          const canAddAibe = plan.id === 'annual' || plan.id === 'llb_3year';
+          const isAddingAibe = Boolean(includeAibe[plan.id]);
+          const isBusy = busyPlanId === `${plan.id}${isAddingAibe ? '-aibe' : ''}`;
+          const totalPrice = plan.priceInr + (isAddingAibe ? (aibePlan?.priceInr || 400) : 0);
           return (
             <article
               key={plan.id}
@@ -188,6 +224,20 @@ export function PricingPage() {
                     </li>
                   ))}
                 </ul>
+                {canAddAibe && aibePlan && (
+                  <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                    <input
+                      type="checkbox"
+                      checked={isAddingAibe}
+                      onChange={(event) => setIncludeAibe((prev) => ({ ...prev, [plan.id]: event.target.checked }))}
+                      className="mt-0.5 h-4 w-4 accent-primary-600"
+                    />
+                    <span>
+                      <span className="block font-semibold">Add AIBE Practice Access (+₹{aibePlan.priceInr})</span>
+                      <span className="mt-0.5 block text-xs text-blue-800">One-time add-on for the same package period.</span>
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="mt-6">
@@ -195,7 +245,7 @@ export function PricingPage() {
                   <button
                     type="button"
                     disabled={!gatewayEnabled || Boolean(busyPlanId)}
-                    onClick={() => void handleSubscribe(plan)}
+                    onClick={() => void handleSubscribe(plan, isAddingAibe)}
                     className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${
                       isPopular
                         ? 'bg-primary-600 text-white hover:bg-primary-700 disabled:bg-primary-300'
@@ -203,7 +253,7 @@ export function PricingPage() {
                     }`}
                   >
                     <CreditCard className="h-4 w-4" />
-                    {isBusy ? 'Opening Checkout…' : `Pay ₹${plan.priceInr}`}
+                    {isBusy ? 'Opening Checkout…' : `Pay ₹${totalPrice}`}
                   </button>
                 ) : (
                   <Link
@@ -218,6 +268,31 @@ export function PricingPage() {
             </article>
           );
         })}
+        {aibePlan && (
+          <article className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6 shadow-sm ring-2 ring-blue-200">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xl font-bold text-slate-900">{aibePlan.name}</h2>
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Standalone</span>
+              </div>
+              <p className="mt-2 text-sm text-slate-600">{aibePlan.description}</p>
+              <p className="mt-5 text-3xl font-extrabold text-slate-950">₹{aibePlan.priceInr}<span className="text-sm font-normal text-slate-500"> / {aibePlan.durationDays} days</span></p>
+              <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
+                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>AIBE mock tests and subject-wise practice</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>Instant explanations and question bank access</span></li>
+              </ul>
+            </div>
+            <div className="mt-6">
+              {user ? (
+                <button type="button" disabled={!gatewayEnabled || Boolean(busyPlanId)} onClick={() => void handleAibeOnly()} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:bg-blue-300">
+                  <CreditCard className="h-4 w-4" />{busyPlanId === 'aibe' ? 'Opening Checkout…' : 'Buy AIBE for ₹400'}
+                </button>
+              ) : (
+                <Link to="/login" state={{ from: '/pricing' }} className="inline-flex w-full items-center justify-center rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Sign in to Buy</Link>
+              )}
+            </div>
+          </article>
+        )}
       </section>}
 
       {user && (

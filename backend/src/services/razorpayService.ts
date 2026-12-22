@@ -3,6 +3,15 @@ import crypto from 'node:crypto';
 import { IPaymentOrder, PaymentOrder, SubscriptionPlanId } from '../models/PaymentOrder';
 import { User } from '../models/User';
 
+export const AIBE_ACCESS = {
+  id: 'aibe' as const,
+  name: 'AIBE Practice Access',
+  description: 'AIBE mock tests, subject-wise practice, explanations, and question bank access.',
+  priceInr: 400,
+  amountPaise: 40000,
+  durationDays: 365,
+};
+
 export interface SubscriptionPlanConfig {
   id: SubscriptionPlanId;
   name: string;
@@ -156,7 +165,7 @@ export async function fulfillPaymentOrder(
 
   if (order.purpose === 'subscription' && order.planId) {
     const plan = SUBSCRIPTION_PLANS[order.planId];
-    const user = await User.findById(order.userId).select('subscription');
+    const user = await User.findById(order.userId).select('subscription aibeAccess');
     const now = new Date();
     const currentExpiry = user?.subscription?.status === 'active' && user.subscription.validUntil && user.subscription.validUntil > now
       ? user.subscription.validUntil
@@ -175,6 +184,27 @@ export async function fulfillPaymentOrder(
           },
         },
       },
+    );
+    if (order.aibeIncluded) {
+      const existing = user?.aibeAccess?.status === 'active' && user.aibeAccess.validUntil && user.aibeAccess.validUntil > now
+        ? user.aibeAccess.validUntil
+        : now;
+      const aibeValidUntil = new Date(existing.getTime() + plan.durationDays * 24 * 60 * 60 * 1000);
+      await User.updateOne(
+        { _id: order.userId },
+        { $set: { aibeAccess: { status: 'active', validUntil: aibeValidUntil, lastPaymentOrderId: order._id } } },
+      );
+    }
+  } else if (order.purpose === 'aibe') {
+    const user = await User.findById(order.userId).select('aibeAccess');
+    const now = new Date();
+    const currentExpiry = user?.aibeAccess?.status === 'active' && user.aibeAccess.validUntil && user.aibeAccess.validUntil > now
+      ? user.aibeAccess.validUntil
+      : now;
+    const validUntil = new Date(currentExpiry.getTime() + AIBE_ACCESS.durationDays * 24 * 60 * 60 * 1000);
+    await User.updateOne(
+      { _id: order.userId },
+      { $set: { aibeAccess: { status: 'active', validUntil, lastPaymentOrderId: order._id } } },
     );
   } else if (order.purpose === 'quiz' && order.quizId) {
     await User.updateOne(

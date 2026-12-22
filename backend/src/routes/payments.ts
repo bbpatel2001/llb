@@ -11,6 +11,7 @@ import {
   getRazorpayCredentials,
   isRazorpayConfigured,
   SUBSCRIPTION_PLANS,
+  AIBE_ACCESS,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../services/razorpayService';
@@ -28,6 +29,7 @@ router.get('/plans', (_req: Request, res: Response) => {
     currency: 'INR',
     enabled: isRazorpayConfigured(),
     plans: Object.values(SUBSCRIPTION_PLANS),
+    aibeAddon: AIBE_ACCESS,
   });
 });
 
@@ -41,29 +43,42 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
       return res.status(503).json({ error: 'Payment gateway is not configured yet' });
     }
 
-    const { purpose, planId, quizId } = req.body as {
-      purpose?: 'subscription' | 'quiz';
+    const { purpose, planId, quizId, includeAibe } = req.body as {
+      purpose?: 'subscription' | 'aibe' | 'quiz';
       planId?: SubscriptionPlanId;
       quizId?: string;
+      includeAibe?: boolean;
     };
 
-    if (purpose !== 'subscription' && purpose !== 'quiz') {
-      return res.status(400).json({ error: 'purpose must be "subscription" or "quiz"' });
+    if (purpose !== 'subscription' && purpose !== 'aibe' && purpose !== 'quiz') {
+      return res.status(400).json({ error: 'purpose must be "subscription", "aibe", or "quiz"' });
     }
 
     let amountPaise = 0;
     let description = '';
     let resolvedQuizId: mongoose.Types.ObjectId | undefined;
     let resolvedPlanId: SubscriptionPlanId | undefined;
+    let resolvedAibeIncluded = false;
 
     if (purpose === 'subscription') {
       if (!planId || !(planId in SUBSCRIPTION_PLANS)) {
         return res.status(400).json({ error: 'Valid planId (semester, annual, llb_3year) is required' });
       }
       const plan = SUBSCRIPTION_PLANS[planId];
+      if (includeAibe && planId !== 'annual' && planId !== 'llb_3year') {
+        return res.status(400).json({ error: 'AIBE can be added only to annual or 3-year plans' });
+      }
       amountPaise = plan.amountPaise;
       description = `${plan.name} (${plan.durationDays} days)`;
       resolvedPlanId = plan.id;
+      resolvedAibeIncluded = Boolean(includeAibe);
+      if (resolvedAibeIncluded) {
+        amountPaise += AIBE_ACCESS.amountPaise;
+        description += ' + AIBE Practice Access';
+      }
+    } else if (purpose === 'aibe') {
+      amountPaise = AIBE_ACCESS.amountPaise;
+      description = `${AIBE_ACCESS.name} (${AIBE_ACCESS.durationDays} days)`;
     } else {
       if (!quizId || !mongoose.isValidObjectId(quizId)) {
         return res.status(400).json({ error: 'Valid quizId is required' });
@@ -91,6 +106,7 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
         purpose,
         ...(resolvedPlanId ? { planId: resolvedPlanId } : {}),
         ...(resolvedQuizId ? { quizId: String(resolvedQuizId) } : {}),
+        ...(resolvedAibeIncluded ? { aibeIncluded: 'true' } : {}),
       },
     });
 
@@ -99,6 +115,7 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
       provider: 'razorpay',
       purpose,
       planId: resolvedPlanId,
+      aibeIncluded: resolvedAibeIncluded,
       quizId: resolvedQuizId,
       amount: amountPaise,
       currency: 'INR',

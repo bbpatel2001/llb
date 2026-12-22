@@ -4,6 +4,7 @@ import {
   getBarEnrollmentDocContent,
 } from '../services/barEnrollmentDocsService';
 import { authenticate, isPrivileged } from '../middleware/auth';
+import { Quiz, QuizAttempt } from '../models/index';
 import { isPaidFeatureEnforcementEnabled } from '../services/featureAccessService';
 import {
   getAibeQuestionsFromR2,
@@ -147,6 +148,59 @@ router.post('/admin/import', authenticate, isPrivileged, async (req: Request, re
   });
 
   res.json(result);
+});
+
+router.post('/practice/submit', authenticate, async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+
+  const { mode, score, totalMarks, percentage, passed } = req.body as {
+    mode?: 'mock' | 'practice';
+    score?: number;
+    totalMarks?: number;
+    percentage?: number;
+    passed?: boolean;
+  };
+
+  const isMock = mode === 'mock';
+  const title = isMock ? 'AIBE Mock Test (100 MCQs)' : 'AIBE Subject-Wise Practice';
+  const quiz = await Quiz.findOneAndUpdate(
+    { title, subject: 'AIBE' },
+    {
+      $setOnInsert: {
+        title,
+        description: 'All India Bar Examination practice & mock test',
+        subject: 'AIBE',
+        semester: 6,
+        difficulty: 'intermediate',
+        totalMarks: Number(totalMarks) || 100,
+        duration: isMock ? 210 : 30,
+        questions: [],
+        createdBy: 'system',
+        isPaid: true,
+        visibility: 'public',
+        tags: ['aibe', isMock ? 'mock-test' : 'practice'],
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  const attempt = await QuizAttempt.create({
+    quizId: quiz._id,
+    userId,
+    answers: [],
+    totalScore: Number(score) || 0,
+    totalMarks: Number(totalMarks) || 100,
+    percentage: Number(percentage) || 0,
+    status: 'graded',
+    startedAt: new Date(),
+    submittedAt: new Date(),
+    feedback: passed ? 'QUALIFIED (PASS)' : 'NOT QUALIFIED',
+  });
+
+  return res.json({ saved: true, attemptId: String(attempt._id) });
 });
 
 export default router;

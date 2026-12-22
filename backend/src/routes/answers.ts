@@ -8,7 +8,7 @@ import AnswerGenerationService from '../services/answerGenerationService';
 import AnswerGuidanceService from '../services/answerGuidanceService';
 import { deleteAnswerContent, hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY, putAnswerContent } from '../services/answerContentStorage';
 import { getAnswerLanguage } from '../config/languages';
-import { authenticate, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
+import { authenticate, demoQuestionScope, isDemoUser, requireDemoQuestionScope, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 
 const router = Router();
@@ -21,7 +21,7 @@ const router = Router();
  * Generate short answer for a question
  * POST /api/answers/generate/short
  */
-router.post('/generate/short', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/short', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, language: requestedLanguage } = req.body;
     const language = getAnswerLanguage(requestedLanguage);
@@ -40,7 +40,7 @@ router.post('/generate/short', authenticate, async (req: Request, res: Response)
  * Generate long answer for a question
  * POST /api/answers/generate/long
  */
-router.post('/generate/long', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/long', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, language: requestedLanguage } = req.body;
     const language = getAnswerLanguage(requestedLanguage);
@@ -59,7 +59,7 @@ router.post('/generate/long', authenticate, async (req: Request, res: Response):
  * Generate MCQ answer
  * POST /api/answers/generate/mcq
  */
-router.post('/generate/mcq', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/mcq', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.body;
     if (!questionId) {
@@ -77,7 +77,7 @@ router.post('/generate/mcq', authenticate, async (req: Request, res: Response): 
  * Generate case study answer
  * POST /api/answers/generate/case-study
  */
-router.post('/generate/case-study', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/case-study', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.body;
     if (!questionId) {
@@ -95,7 +95,7 @@ router.post('/generate/case-study', authenticate, async (req: Request, res: Resp
  * Generate all answer types for a question
  * POST /api/answers/generate/all
  */
-router.post('/generate/all', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/all', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, language: requestedLanguage } = req.body;
     const language = getAnswerLanguage(requestedLanguage);
@@ -153,6 +153,7 @@ router.get('/paper/:paperId', authenticate, requirePaidFeature('answers'), async
     const paper = await Paper.findById(paperId).select('semester').lean();
     if (!paper || (!isPrivileged(req.user) && paper.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Paper not found' });
     const query: any = { paperId, ...PUBLIC_ANSWER_VISIBILITY };
+    if (isDemoUser(req.user)) query.questionId = { $in: await Question.find({ paperId, ...demoQuestionScope(req.user) }).distinct('_id') };
 
     if (type) query.type = type;
 
@@ -188,7 +189,7 @@ router.get('/:questionId([0-9a-fA-F]{24})', authenticate, requirePaidFeature('an
     const languageQuery = language === 'en'
       ? { $or: [{ language: 'en' }, { language: { $exists: false } }] }
       : { language };
-    const question = await Question.findById(questionId);
+    const question = await Question.findOne({ _id: questionId, ...demoQuestionScope(req.user) });
     if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Question not found' });
     const relatedQuestionIds = (question?.relatedQuestionIds || []).map((id) => String(id));
     const visibilityQuery = { $or: [{ translationStatus: { $in: ['source', 'approved', 'published'] } }, { translationStatus: { $exists: false } }] };
@@ -210,8 +211,11 @@ router.get('/:questionId([0-9a-fA-F]{24})', authenticate, requirePaidFeature('an
       localAnswers = await fetchAnswers([questionId], effectiveLanguageQuery);
       languageFallback = localAnswers.length > 0;
     }
-    let relatedAnswers = relatedQuestionIds.length > 0
-      ? await fetchAnswers(relatedQuestionIds, effectiveLanguageQuery)
+    const allowedRelatedQuestionIds = isDemoUser(req.user)
+      ? (await Question.find({ _id: { $in: relatedQuestionIds }, ...demoQuestionScope(req.user) }).distinct('_id')).map(String)
+      : relatedQuestionIds;
+    let relatedAnswers = allowedRelatedQuestionIds.length > 0
+      ? await fetchAnswers(allowedRelatedQuestionIds, effectiveLanguageQuery)
       : [];
     if (language === 'gu' && !languageFallback && localAnswers.length === 0 && relatedAnswers.length === 0) {
       effectiveLanguageQuery = { $or: [{ language: 'en' }, { language: { $exists: false } }] };
@@ -321,7 +325,7 @@ router.get('/:questionId/:type', authenticate, requirePaidFeature('answers'), as
   try {
     const { questionId, type } = req.params;
     const language = getAnswerLanguage(req.query.language);
-    const question = await Question.findById(questionId).select('semester').lean();
+      const question = await Question.findOne({ _id: questionId, ...demoQuestionScope(req.user) }).select('semester').lean();
     if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Answer not found' });
     const answer = await Answer.findOne({
       questionId,
@@ -352,7 +356,7 @@ router.get('/by-semester/:semester', authenticate, requirePaidFeature('answers')
     }
     const { subject, type, skip = 0, limit = 50 } = req.query;
 
-    const questionFilter: Record<string, unknown> = { semester };
+    const questionFilter: Record<string, unknown> = { semester, ...demoQuestionScope(req.user) };
     if (subject) questionFilter.subject = subject;
     const questionIds = await Question.find(questionFilter).distinct('_id');
 

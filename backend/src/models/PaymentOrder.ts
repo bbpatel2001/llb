@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
-export type PaymentPurpose = 'subscription' | 'quiz';
+export type PaymentPurpose = 'subscription' | 'aibe' | 'quiz';
 export type SubscriptionPlanId = 'semester' | 'annual' | 'llb_3year';
 export type PaymentOrderStatus = 'created' | 'paid' | 'failed' | 'refunded';
 
@@ -9,6 +9,7 @@ export interface IPaymentOrder extends Document {
   provider: 'razorpay';
   purpose: PaymentPurpose;
   planId?: SubscriptionPlanId;
+  aibeIncluded?: boolean;
   quizId?: mongoose.Types.ObjectId;
   amount: number; // Amount in paise (100 paise = 1 INR)
   currency: 'INR';
@@ -37,14 +38,15 @@ const PaymentOrderSchema = new Schema<IPaymentOrder>(
     },
     purpose: {
       type: String,
-      enum: ['subscription', 'quiz'],
+      enum: ['subscription', 'aibe', 'quiz'],
       required: true,
       index: true,
     },
     planId: {
       type: String,
-      enum: ['monthly', 'semester', 'annual'],
+      enum: ['monthly', 'semester', 'annual', 'llb_3year'],
     },
+    aibeIncluded: { type: Boolean, default: false },
     quizId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Quiz',

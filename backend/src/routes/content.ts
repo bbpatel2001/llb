@@ -5,7 +5,7 @@ import { Question } from '../models/Question';
 import { FlashcardDeck } from '../models/Flashcard';
 import { Timeline } from '../models/Timeline';
 import { CaseLaw } from '../models/CaseLaw';
-import { authenticate, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
+import { authenticate, demoQuestionScope, requirePaidFeature, requireRole, isPrivileged, scopedSemester } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 import { hydrateAnswerContent, PUBLIC_ANSWER_VISIBILITY } from '../services/answerContentStorage';
 
@@ -58,7 +58,7 @@ router.post('/answers/generate/long', authenticate, requireRole('admin', 'instru
 router.get('/answers/:questionId', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
-    const question = await Question.findById(questionId).select('semester').lean();
+    const question = await Question.findOne({ _id: questionId, ...demoQuestionScope(req.user) }).select('semester').lean();
     if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Question not found' });
     const answers = await Answer.find({ questionId, ...PUBLIC_ANSWER_VISIBILITY }).sort({ type: 1 });
     const hydratedAnswers = await Promise.all(answers.map((answer) => hydrateAnswerContent(answer.toObject())));
@@ -85,7 +85,7 @@ router.get('/answers-by-semester/:semester', authenticate, requirePaidFeature('a
     const { limit = 50 } = req.query;
     const { subject } = req.query;
 
-    const questionFilter: Record<string, unknown> = { semester };
+    const questionFilter: Record<string, unknown> = { semester, ...demoQuestionScope(req.user) };
     if (subject) questionFilter.subject = subject;
     const questionIds = await Question.find(questionFilter).distinct('_id');
 

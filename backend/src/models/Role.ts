@@ -26,6 +26,7 @@ export const DEFAULT_ROLES: Array<Omit<IRole, keyof Document | 'createdAt' | 'up
   { key: 'admin', name: 'Administrator', description: 'Full platform access.', permissions: [...ROLE_PERMISSIONS], system: true, active: true },
   { key: 'instructor', name: 'Instructor', description: 'Academic content and full study access.', permissions: ['manage_content', 'review_content', 'access_paid_features'], system: true, active: true },
   { key: 'student', name: 'Student', description: 'Paid study access based on subscription.', permissions: ['access_paid_features'], system: true, active: true },
+  { key: 'demo', name: 'Demo User', description: 'Can view only IMP-Dec-26 questions and answers.', permissions: [], system: true, active: true },
   { key: 'content_manager', name: 'Content Manager', description: 'Create and maintain academic content.', permissions: ['manage_content'], system: false, active: true },
   { key: 'feature_manager', name: 'Paid Feature Manager', description: 'Manage paid feature definitions and role access.', permissions: ['manage_paid_features'], system: false, active: true },
 ];
