@@ -9,6 +9,7 @@ export const DEFAULT_PAID_FEATURES = [
   { key: 'answers', name: 'Question answers', description: 'Prepared and generated answers for questions.', enabled: true, requiresPayment: true, allowedRoles: ['admin', 'instructor', 'student'], sortOrder: 30 },
   { key: 'mock-tests', name: 'Mock and practice tests', description: 'Mock exams, quizzes, and practice tests.', enabled: true, requiresPayment: true, allowedRoles: ['admin', 'instructor', 'student'], sortOrder: 40 },
   { key: 'flashcards', name: 'Flashcards', description: 'Semester-based flashcard decks.', enabled: true, requiresPayment: true, allowedRoles: ['admin', 'instructor', 'student'], sortOrder: 50 },
+  { key: 'text-to-speech', name: 'Text to speech', description: 'Read questions and answers aloud in the selected language.', enabled: true, requiresPayment: true, allowedRoles: ['admin', 'instructor', 'student'], sortOrder: 60 },
 ] as const;
 
 export async function ensureDefaultRoles() {

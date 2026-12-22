@@ -2,6 +2,7 @@ import { AlertTriangle, BookOpen, CheckCircle2 } from 'lucide-react';
 import { Answer } from '@/types';
 import { useLocale } from '@/context/LocaleContext';
 import { ContentWatermark } from '@/components/ContentWatermark';
+import { TextToSpeechButton } from './TextToSpeechButton';
 
 function FormattedAnswer({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
@@ -31,7 +32,7 @@ interface AnswerViewProps {
 }
 
 export function AnswerView({ answer }: AnswerViewProps) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const legalStatus = answer.legalStatus || 'review_required';
 
   return (
@@ -45,6 +46,9 @@ export function AnswerView({ answer }: AnswerViewProps) {
           </div>
           <h2 className="text-lg font-semibold text-gray-900">{answer.question}</h2>
         </div>
+      </div>
+      <div className="mb-4 flex justify-end">
+        <TextToSpeechButton text={`${answer.question}.\n\n${answer.answer || ''}`} language={locale} />
       </div>
       <div className="bg-gray-50 rounded-lg p-4"><FormattedAnswer text={answer.answer || ''} /></div>
       <div className={`mt-4 rounded-lg border px-3 py-2 text-sm ${legalStatus === 'current' && answer.verified ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : legalStatus === 'outdated' ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
