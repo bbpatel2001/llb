@@ -34,10 +34,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         rel="noreferrer"
         title="WhatsApp Support: +91 6359730251"
         aria-label="WhatsApp Support +91 6359730251"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-700"
+        className="fixed bottom-4 right-4 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition hover:bg-emerald-700"
       >
         <MessageCircle className="h-5 w-5" aria-hidden="true" />
-        <span className="hidden sm:inline">+91 6359730251</span>
       </a>
     </div>
   );
