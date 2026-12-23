@@ -120,8 +120,8 @@ export function QuizHistoryPage() {
                 {attempts.map((attempt) => (
                   <tr key={attempt.attemptId} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium text-gray-900">{attempt.quiz?.title || 'Quiz'}</td>
-                    <td className="px-4 py-3">{attempt.status === 'submitted' ? `${attempt.totalScore} / ${attempt.totalMarks}` : '—'}</td>
-                    <td className="px-4 py-3 font-semibold text-primary-700">{attempt.status === 'submitted' ? `${Number(attempt.percentage).toFixed(2)}%` : '—'}</td>
+                    <td className="px-4 py-3">{(attempt.status === 'submitted' || attempt.status === 'graded') ? `${attempt.totalScore} / ${attempt.totalMarks}` : '—'}</td>
+                    <td className="px-4 py-3 font-semibold text-primary-700">{(attempt.status === 'submitted' || attempt.status === 'graded') ? `${Number(attempt.percentage).toFixed(2)}%` : '—'}</td>
                     <td className="px-4 py-3 capitalize">{attempt.status.replace('_', ' ')}</td>
                     <td className="px-4 py-3 text-gray-600">{formatDate(attempt.submittedAt)}</td>
                     <td className="px-4 py-3 text-right">
