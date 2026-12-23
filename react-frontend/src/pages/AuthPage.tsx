@@ -17,11 +17,14 @@ export function AuthPage({ mode }: AuthPageProps) {
   const location = useLocation();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [university, setUniversity] = useState('');
   const [llbSemester, setLlbSemester] = useState('1');
   const [examLanguage, setExamLanguage] = useState<Locale>('en');
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotMessage, setForgotMessage] = useState<string | null>(null);
@@ -37,14 +40,46 @@ export function AuthPage({ mode }: AuthPageProps) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
-      if (isRegister) await register({ name, email, password, university, llbSemester: Number(llbSemester), examLanguage, turnstileToken });
-      else await login(email, password, turnstileToken);
+      if (isRegister) {
+        const result = await register({
+          name,
+          email,
+          mobileNumber,
+          password,
+          university,
+          llbSemester: Number(llbSemester),
+          examLanguage,
+          turnstileToken,
+        });
+        setSuccessMessage(result.message || 'Account created. Please check your email to verify and activate your account.');
+        return;
+      }
+      await login(email, password, turnstileToken);
       const destination = (location.state as { from?: string } | null)?.from || '/dashboard';
       navigate(destination, { replace: true });
     } catch (submitError) {
-      setError(getErrorMessage(submitError));
+      const message = getErrorMessage(submitError);
+      setError(message);
+      if (message.toLowerCase().includes('verify your email')) {
+        setNeedsVerification(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setSubmitting(true);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      const response = await authApi.resendVerification(email, turnstileToken);
+      setSuccessMessage(response.data.message);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
     } finally {
       setSubmitting(false);
     }
@@ -82,6 +117,21 @@ export function AuthPage({ mode }: AuthPageProps) {
           Email
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required className="mt-1 w-full rounded border px-3 py-2" />
         </label>
+        {isRegister && (
+          <label className="block text-sm font-medium text-gray-700">
+            Mobile number
+            <input
+              type="tel"
+              value={mobileNumber}
+              onChange={(event) => setMobileNumber(event.target.value)}
+              required
+              minLength={10}
+              maxLength={20}
+              placeholder="e.g. +91 9876543210"
+              className="mt-1 w-full rounded border px-3 py-2"
+            />
+          </label>
+        )}
         <label className="block text-sm font-medium text-gray-700">
           Password
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} className="mt-1 w-full rounded border px-3 py-2" />
@@ -131,6 +181,17 @@ export function AuthPage({ mode }: AuthPageProps) {
         <TurnstileWidget onToken={setTurnstileToken} />
 
         {error && <p className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {needsVerification && !isRegister && (
+          <button
+            type="button"
+            onClick={handleResendVerification}
+            disabled={submitting || !email}
+            className="w-full rounded border border-primary-600 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-50"
+          >
+            {submitting ? 'Sending…' : 'Resend verification email'}
+          </button>
+        )}
+        {successMessage && <p className="rounded bg-green-50 p-3 text-sm text-green-700">{successMessage}</p>}
         {forgotMessage && <p className="rounded bg-green-50 p-3 text-sm text-green-700">{forgotMessage}</p>}
         {!forgotMode && <button type="submit" disabled={submitting} className="w-full rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
           {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}

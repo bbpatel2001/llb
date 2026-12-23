@@ -12,6 +12,7 @@ export { QuestionDetailPage } from './QuestionDetailPage';
 export { NotFound } from './NotFound';
 export { AuthPage } from './AuthPage';
 export { PasswordResetPage } from './PasswordResetPage';
+export { VerifyEmailPage } from './VerifyEmailPage';
 export { ContactPage } from './ContactPage';
 export { AboutPage } from './AboutPage';
 export { QuizPage } from './QuizPage';

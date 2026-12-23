@@ -20,6 +20,7 @@ export interface IUserAibeAccess {
 export interface IUser extends Document {
   name: string;
   email: string;
+  mobileNumber: string;
   passwordHash: string;
   role: UserRole;
   active: boolean;
@@ -35,6 +36,8 @@ export interface IUser extends Document {
   lockedUntil?: Date;
   passwordResetTokenHash?: string;
   passwordResetExpiresAt?: Date;
+  emailVerificationTokenHash?: string;
+  emailVerificationExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(password: string): Promise<boolean>;
@@ -56,6 +59,12 @@ const UserSchema = new Schema<IUser>(
       lowercase: true,
       trim: true,
       index: true,
+    },
+    mobileNumber: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: '',
     },
     passwordHash: {
       type: String,
@@ -102,6 +111,14 @@ const UserSchema = new Schema<IUser>(
       select: false,
     },
     passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+    emailVerificationTokenHash: {
+      type: String,
+      select: false,
+    },
+    emailVerificationExpiresAt: {
       type: Date,
       select: false,
     },

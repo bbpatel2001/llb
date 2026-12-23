@@ -17,6 +17,7 @@ import {
   QuestionDetailPage,
   AuthPage,
   PasswordResetPage,
+  VerifyEmailPage,
   ContactPage,
   AboutPage,
   QuizPage,
@@ -204,6 +205,7 @@ function App() {
             <Route path="/quizzes/:quizId" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<PasswordResetPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/about" element={<AboutPage />} />

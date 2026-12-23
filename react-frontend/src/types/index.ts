@@ -147,6 +147,7 @@ export interface User {
   id: string;
   _id?: string;
   email: string;
+  mobileNumber?: string;
   name: string;
   role: 'student' | 'demo' | 'instructor' | 'admin' | 'content_manager' | 'feature_manager';
   verified: boolean;

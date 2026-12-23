@@ -53,8 +53,10 @@ const api = ApiClient.getInstance();
  * Authentication API
  */
 export const authApi = {
-  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
+  register: (payload: { name: string; email: string; mobileNumber: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
     api.post('/api/auth/register', payload),
+  verifyEmail: (token: string) => api.post('/api/auth/verify-email', { token }),
+  resendVerification: (email: string, turnstileToken: string) => api.post('/api/auth/resend-verification', { email, turnstileToken }),
   updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
   login: (email: string, password: string, turnstileToken: string) =>
     api.post('/api/auth/login', { email, password, turnstileToken }),
