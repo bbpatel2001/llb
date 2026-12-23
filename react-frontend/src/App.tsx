@@ -184,7 +184,7 @@ function App() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/exam-schedule" element={<ExamSchedulePage />} />
             <Route path="/bar-enrollment" element={<BarEnrollmentPage />} />
-            <Route path="/bar-enrollment/practice" element={<AibePracticePage />} />
+            <Route path="/bar-enrollment/practice" element={<AuthenticatedRoute><AibePracticePage /></AuthenticatedRoute>} />
             <Route path="*" element={<NotFound />} />
             </Routes>
             </DemoSubscriptionGuard>

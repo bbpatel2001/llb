@@ -45,6 +45,7 @@ export function AibePracticePage() {
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [requiresSubscription, setRequiresSubscription] = useState(false);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -72,13 +73,18 @@ export function AibePracticePage() {
       })
       .then((res) => {
         if (!active) return;
+        setRequiresSubscription(false);
         setQuestions(Array.isArray(res.data?.questions) ? res.data.questions : []);
         if (Array.isArray(res.data?.subjects)) {
           setSubjects(res.data.subjects);
         }
       })
-      .catch(() => {
-        if (active) setQuestions([]);
+      .catch((err) => {
+        if (!active) return;
+        if (err?.response?.status === 402 || err?.response?.data?.code === 'AIBE_PAYMENT_REQUIRED') {
+          setRequiresSubscription(true);
+        }
+        setQuestions([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -284,6 +290,19 @@ export function AibePracticePage() {
       {loading ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
           {t('barEnrollment.practice.loading')}
+        </div>
+      ) : requiresSubscription ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
+          <h2 className="text-xl font-bold text-amber-950">AIBE Practice Subscription Required</h2>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-amber-900">
+            Unlock unlimited 100-question AIBE Mock Tests and Subject-Wise Practice in all 8 languages with the ₹400 AIBE add-on.
+          </p>
+          <Link
+            to="/pricing"
+            className="mt-5 inline-flex items-center rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-700"
+          >
+            View Plans &amp; Subscribe
+          </Link>
         </div>
       ) : !currentQuestion ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
