@@ -24,6 +24,7 @@ import contactRoutes from "./routes/contact";
 import featureRoutes from "./routes/features";
 import paymentRoutes from "./routes/payments";
 import barEnrollmentRoutes from "./routes/barEnrollment";
+import legalFeedsRoutes from "./routes/legalFeeds";
 import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
 import { authenticate, demoQuestionScope, isDemoUser, isPrivileged, requirePaidFeature, scopedSemester } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
@@ -81,6 +82,7 @@ app.use(express.urlencoded({ limit: "256kb", extended: false, parameterLimit: 10
 // ROUTES - Authentication
 // ============================================================================
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60_000, max: 30, name: 'auth', key: (req) => `${req.ip}:${String(req.body?.email || '').toLowerCase().slice(0, 120)}` }), authRoutes);
+app.use("/api/admin/legal-feeds", legalFeedsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/study", studyRoutes);
 app.use("/api/syllabi", authenticate, syllabusRoutes);
