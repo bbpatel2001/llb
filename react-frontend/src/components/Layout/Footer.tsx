@@ -29,16 +29,6 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li><Link to="/about" className="hover:text-primary-400 transition">{t('about')}</Link></li>
               <li><Link to="/bar-enrollment" className="hover:text-primary-400 transition">AIBE & Bar Enrollment</Link></li>
-              <li>
-                <a
-                  href="https://wa.me/916359730251"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-emerald-400 hover:text-emerald-300 transition"
-                >
-                  WhatsApp: +91 6359730251
-                </a>
-              </li>
               <li><Link to="/contact" className="hover:text-primary-400 transition">{t('contact')}</Link></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('privacy')}</a></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('terms')}</a></li>
