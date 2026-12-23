@@ -217,7 +217,7 @@ app.get("/api/papers/:paperId", authenticate, async (req: Request, res: Response
 });
 
 // Get all questions with semester, subject, type, and text filters
-app.get("/api/questions", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
+app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, label, search, university, skip = 0, limit = 50 } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
@@ -260,19 +260,25 @@ app.get("/api/questions", authenticate, requirePaidFeature('question-bank'), asy
       ];
     }
     Object.assign(query, demoQuestionScope(req.user));
-    const offset = parseInt(skip as string);
-    const pageSize = Math.min(parseInt(limit as string), 100);
+    const { canAccessFeature } = await import('./services/featureAccessService');
+    const access = await canAccessFeature(req, 'question-bank');
+    const isPreview = !access.allowed && req.user?.role === 'student';
+    if (!access.allowed && !isPreview) {
+      return res.status(402).json({ error: 'An active subscription is required to access this feature', code: 'PAYMENT_REQUIRED', feature: 'question-bank' });
+    }
+    const offset = isPreview ? 0 : parseInt(skip as string);
+    const pageSize = isPreview ? 1 : Math.min(parseInt(limit as string), 100);
     const [questions, total] = await Promise.all([
       Question.find(query).skip(offset).limit(pageSize).sort({ semester: 1, subject: 1, questionNumber: 1 }),
       Question.countDocuments(query),
     ]);
-    return res.json({ questions, total, page: Math.floor(offset / pageSize) + 1 });
+    return res.json({ questions, total, page: Math.floor(offset / pageSize) + 1, preview: isPreview });
   } catch (error) {
     return sendServerError(res, error);
   }
 });
 
-app.get("/api/questions/filters", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
+app.get("/api/questions/filters", authenticate, async (req: Request, res: Response) => {
   try {
     const blueprintPapers = await Paper.find({ fileName: { $regex: /^semester1-syllabus-working-blueprint/i } }).select('_id').lean();
     const semester = scopedSemester(req);
@@ -305,7 +311,7 @@ app.get("/api/questions/filters", authenticate, requirePaidFeature('question-ban
 });
 
 // Get previous/next questions in the current question-bank result set.
-app.get("/api/questions/:questionId/navigation", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
+app.get("/api/questions/:questionId/navigation", authenticate, async (req: Request, res: Response) => {
   try {
     const { semester, subject, type, label, search, university } = req.query;
     const query: any = { ...READABLE_QUESTION_FILTER };
@@ -430,7 +436,7 @@ app.get("/api/questions/repeated", authenticate, requirePaidFeature('question-ba
 });
 
 // Get one question
-app.get("/api/questions/:questionId", authenticate, requirePaidFeature('question-bank'), async (req: Request, res: Response) => {
+app.get("/api/questions/:questionId", authenticate, async (req: Request, res: Response) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.questionId)) {
       return res.status(400).json({ error: "Invalid question ID" });

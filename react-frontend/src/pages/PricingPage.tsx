@@ -191,7 +191,7 @@ export function PricingPage() {
       {!privileged && <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {plans.map((plan) => {
           const isPopular = plan.id === 'semester';
-          const canAddAibe = plan.id === 'annual' || plan.id === 'llb_3year';
+          const canAddAibe = Boolean(aibePlan);
           const isAddingAibe = Boolean(includeAibe[plan.id]);
           const isBusy = busyPlanId === `${plan.id}${isAddingAibe ? '-aibe' : ''}`;
           const totalPrice = plan.priceInr + (isAddingAibe ? (aibePlan?.priceInr || 400) : 0);
@@ -229,7 +229,7 @@ export function PricingPage() {
                     <input
                       type="checkbox"
                       checked={isAddingAibe}
-                      onChange={(event) => setIncludeAibe((prev) => ({ ...prev, [plan.id]: event.target.checked }))}
+                      onChange={(event) => setIncludeAibe(event.target.checked ? { [plan.id]: true } : {})}
                       className="mt-0.5 h-4 w-4 accent-primary-600"
                     />
                     <span>

@@ -46,6 +46,8 @@ export function AibePracticePage() {
   const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [requiresSubscription, setRequiresSubscription] = useState(false);
+  const [isPreview, setIsPreview] = useState(false);
+  const [showSubscriptionAlert, setShowSubscriptionAlert] = useState(false);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -74,6 +76,8 @@ export function AibePracticePage() {
       .then((res) => {
         if (!active) return;
         setRequiresSubscription(false);
+        setIsPreview(Boolean(res.data?.preview));
+        setShowSubscriptionAlert(false);
         setQuestions(Array.isArray(res.data?.questions) ? res.data.questions : []);
         if (Array.isArray(res.data?.subjects)) {
           setSubjects(res.data.subjects);
@@ -113,14 +117,19 @@ export function AibePracticePage() {
 
   const scoreSummary = useMemo(() => {
     let correct = 0;
+    let attempted = 0;
     for (const q of questions) {
-      if (answers[q.id] === q.correctIndex) correct += 1;
+      if (answers[q.id] !== undefined) {
+        attempted += 1;
+        if (answers[q.id] === q.correctIndex) correct += 1;
+      }
     }
     const total = questions.length || 1;
     const percentage = Math.round((correct / total) * 100);
     const passThreshold = category === 'general' ? 45 : 40;
-    const passed = percentage >= passThreshold;
-    return { correct, total: questions.length, percentage, passThreshold, passed };
+    const eligibleForStatus = attempted >= passThreshold;
+    const passed = eligibleForStatus && percentage >= passThreshold;
+    return { correct, attempted, total: questions.length, percentage, passThreshold, eligibleForStatus, passed };
   }, [questions, answers, category]);
 
   const handleSelectOption = (questionId: string, optionIndex: number) => {
@@ -134,6 +143,19 @@ export function AibePracticePage() {
 
   const handleSubmitExam = () => {
     setSubmitted(true);
+    try {
+      const storageKey = 'llb_aibe_study_stats';
+      const raw = localStorage.getItem(storageKey);
+      const prev = raw ? JSON.parse(raw) : { attempts: 0, questionsAttempted: 0, bestPercentage: 0 };
+      const next = {
+        attempts: (Number(prev.attempts) || 0) + 1,
+        questionsAttempted: (Number(prev.questionsAttempted) || 0) + scoreSummary.attempted,
+        bestPercentage: Math.max(Number(prev.bestPercentage) || 0, scoreSummary.percentage),
+      };
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
     api.post('/api/bar-enrollment/practice/submit', {
       mode,
       score: scoreSummary.correct,
@@ -261,9 +283,11 @@ export function AibePracticePage() {
       {submitted && (
         <div
           className={`rounded-2xl border p-5 shadow-sm ${
-            scoreSummary.passed
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-rose-200 bg-rose-50 text-rose-900'
+            !scoreSummary.eligibleForStatus
+              ? 'border-amber-200 bg-amber-50 text-amber-950'
+              : scoreSummary.passed
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-rose-200 bg-rose-50 text-rose-900'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -271,14 +295,16 @@ export function AibePracticePage() {
               <Trophy className="h-8 w-8 shrink-0" />
               <div>
                 <div className="text-lg font-bold">
-                  {scoreSummary.passed
-                    ? t('barEnrollment.practice.passedBanner')
-                    : t('barEnrollment.practice.failedBanner')}
+                  {!scoreSummary.eligibleForStatus
+                    ? `Practice Completed — Attempt at least ${scoreSummary.passThreshold} questions for Pass/Fail status`
+                    : scoreSummary.passed
+                      ? t('barEnrollment.practice.passedBanner')
+                      : t('barEnrollment.practice.failedBanner')}
                 </div>
                 <div className="text-sm">
                   {t('barEnrollment.practice.scoreLabel')}: {scoreSummary.correct} / {scoreSummary.total} (
                   {scoreSummary.percentage}%) — {t('barEnrollment.practice.requiredLabel')}:{' '}
-                  {scoreSummary.passThreshold}%
+                  {scoreSummary.passThreshold}% (Attempted: {scoreSummary.attempted})
                 </div>
               </div>
             </div>
@@ -396,14 +422,34 @@ export function AibePracticePage() {
                 </button>
                 <button
                   type="button"
-                  disabled={currentIndex >= questions.length - 1}
-                  onClick={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+                  disabled={!isPreview && currentIndex >= questions.length - 1}
+                  onClick={() => {
+                    if (isPreview && currentIndex >= questions.length - 1) {
+                      setShowSubscriptionAlert(true);
+                      return;
+                    }
+                    setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+                  }}
                   className="rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-40"
                 >
                   {t('barEnrollment.practice.nextBtn')}
                 </button>
               </div>
             </div>
+            {isPreview && showSubscriptionAlert && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-center">
+                <p className="font-semibold text-amber-950">Subscription required for the next question</p>
+                <p className="mt-1 text-sm text-amber-900">
+                  Free preview includes 2 AIBE practice questions. Subscribe to unlock the full practice bank and mock tests.
+                </p>
+                <Link
+                  to="/pricing"
+                  className="mt-3 inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+                >
+                  View Plans &amp; Subscribe
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Question Palette */}

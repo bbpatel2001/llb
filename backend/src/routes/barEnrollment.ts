@@ -42,16 +42,19 @@ router.get('/docs/:slug/download', async (req: Request, res: Response) => {
 });
 
 router.get('/practice/questions', authenticate, async (req: Request, res: Response) => {
-  if (isPaidFeatureEnforcementEnabled() && !isPrivileged(req.user)) {
-    const access = req.user?.aibeAccess;
-    if (access?.status !== 'active' || !access.validUntil || new Date(access.validUntil) <= new Date()) {
-      return res.status(402).json({ error: 'AIBE Practice Access requires the ₹400 AIBE add-on', code: 'AIBE_PAYMENT_REQUIRED' });
-    }
-  }
   const mode = req.query.mode === 'mock' ? 'mock' : 'practice';
   const subjectKey = typeof req.query.subject === 'string' ? req.query.subject.trim() : '';
   const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
+  let isPreview = false;
+  if (isPaidFeatureEnforcementEnabled() && !isPrivileged(req.user)) {
+    const access = req.user?.aibeAccess;
+    const hasAibeAccess = access?.status === 'active' && Boolean(access.validUntil) && new Date(access.validUntil as Date) > new Date();
+    if (!hasAibeAccess) {
+      isPreview = true;
+    }
+  }
+  const requestedLimit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
+  const limit = isPreview ? 2 : requestedLimit;
 
 const AIBE_SUBJECT_WEIGHTAGE: Array<{ key: string; count: number }> = [
   { key: 'constitutional', count: 10 },
@@ -127,6 +130,8 @@ function shuffleArray<T>(arr: T[]): T[] {
     mode,
     durationMinutes: mode === 'mock' ? 210 : 0,
     totalAvailable: allQuestions.length,
+    preview: isPreview,
+    previewLimit: isPreview ? 2 : null,
     subjects,
     questions,
   });

@@ -34,6 +34,11 @@ function formatDate(value?: string): string {
 
 export function QuizHistoryPage() {
   const { user } = useAuth();
+  const isUnpaidStudent = user?.role === 'student' && !(
+    user.subscription?.status === 'active'
+    && Boolean(user.subscription.validUntil)
+    && new Date(user.subscription.validUntil as string) > new Date()
+  );
   const [attempts, setAttempts] = useState<QuizAttemptSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [selectedResult, setSelectedResult] = useState<QuizResult | null>(null);
@@ -86,6 +91,8 @@ export function QuizHistoryPage() {
 
   if (loading) return <LoadingSpinner />;
 
+  const visibleAttempts = isUnpaidStudent ? attempts.slice(0, 1) : attempts;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -117,7 +124,7 @@ export function QuizHistoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {attempts.map((attempt) => (
+                {visibleAttempts.map((attempt) => (
                   <tr key={attempt.attemptId} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium text-gray-900">{attempt.quiz?.title || 'Quiz'}</td>
                     <td className="px-4 py-3">{(attempt.status === 'submitted' || attempt.status === 'graded') ? `${attempt.totalScore} / ${attempt.totalMarks}` : '—'}</td>
@@ -137,7 +144,14 @@ export function QuizHistoryPage() {
             </table>
           </div>
 
-          {attempts.length < total && (
+          {isUnpaidStudent && total > 1 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-sm text-amber-900">
+              Showing only your most recent quiz attempt.{' '}
+              <Link to="/pricing" className="font-semibold text-primary-700 underline">Subscribe to view full quiz history</Link>.
+            </div>
+          )}
+
+          {!isUnpaidStudent && attempts.length < total && (
             <div className="text-center">
               <button type="button" onClick={() => void loadAttempts(true)} disabled={loadingMore} className="rounded border border-primary-700 px-4 py-2 font-medium text-primary-700 disabled:opacity-50">
                 {loadingMore ? 'Loading…' : `Load more attempts (${attempts.length} of ${total})`}

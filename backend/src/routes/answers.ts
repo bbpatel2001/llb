@@ -21,7 +21,7 @@ const router = Router();
  * Generate short answer for a question
  * POST /api/answers/generate/short
  */
-router.post('/generate/short', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/short', authenticate, requirePaidFeature('answers'), requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, language: requestedLanguage } = req.body;
     const language = getAnswerLanguage(requestedLanguage);
@@ -40,7 +40,7 @@ router.post('/generate/short', authenticate, requireDemoQuestionScope, async (re
  * Generate long answer for a question
  * POST /api/answers/generate/long
  */
-router.post('/generate/long', authenticate, requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
+router.post('/generate/long', authenticate, requirePaidFeature('answers'), requireDemoQuestionScope, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId, language: requestedLanguage } = req.body;
     const language = getAnswerLanguage(requestedLanguage);
@@ -182,7 +182,7 @@ router.get('/paper/:paperId', authenticate, requirePaidFeature('answers'), async
  * Get all answers for a question
  * GET /api/answers/:questionId
  */
-router.get('/:questionId([0-9a-fA-F]{24})', authenticate, requirePaidFeature('answers'), async (req: Request, res: Response): Promise<any> => {
+router.get('/:questionId([0-9a-fA-F]{24})', authenticate, async (req: Request, res: Response): Promise<any> => {
   try {
     const { questionId } = req.params;
     const language = getAnswerLanguage(req.query.language);
