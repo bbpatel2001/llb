@@ -234,7 +234,10 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       query.semester = userSemester;
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
-    if (university) {
+    // Demo access is intentionally scoped to the complete IMP-Dec-26
+    // collection. Do not narrow it again using the demo account profile's
+    // university, because those questions can span source universities.
+    if (university && !isDemoUser(req.user)) {
       const universityValue = String(university).trim();
       query.$or = [
         { 'source.university': { $regex: `^${escapeRegex(universityValue)}$`, $options: 'i' } },
