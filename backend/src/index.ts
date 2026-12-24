@@ -85,7 +85,7 @@ app.use("/api/auth", rateLimit({ windowMs: 15 * 60_000, max: 30, name: 'auth', k
 app.use("/api/admin/legal-feeds", legalFeedsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/study", studyRoutes);
-app.use("/api/syllabi", authenticate, syllabusRoutes);
+app.use("/api/syllabi", syllabusRoutes);
 app.use("/api/law-mappings", lawMappingRoutes);
 app.use("/api/articles", articleRoutes);
 app.use("/api/blogs", blogRoutes);

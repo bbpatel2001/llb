@@ -51,6 +51,7 @@
   "suggestPaper": "प्रश्नपत्र सुझाएं",
   "showingPapers": "{total} में से {shown} प्रश्नपत्र दिखा रहा है",
   "noPapersFound": "कोई प्रश्नपत्र नहीं मिला",
+  "managedBy": "प्रबंधन:", "features": "सुविधाएँ", "howItWorks": "यह कैसे काम करता है", "dashboard": "डैशबोर्ड", "studyMaterial": "अध्ययन सामग्री", "studyArticles": "अध्ययन लेख", "subjectsAndSyllabi": "विषय और पाठ्यक्रम", "manage": "प्रबंधन", "contactFeedback": "संपर्क / प्रतिक्रिया", "settings": "सेटिंग्स", "notifications": "सूचनाएँ", "examSchedule": "परीक्षा समय-सारणी", "aibeBarEnrollment": "AIBE और बार पंजीकरण", "subscriptionRequired": "सदस्यता आवश्यक है", "subscriptionMessage": "इस सुविधा का उपयोग करने के लिए सक्रिय सदस्यता आवश्यक है।", "subscriptionUnlockMessage": "प्रश्नपत्र, वास्तविक प्रश्न, उत्तर, मॉक टेस्ट और फ्लैशकार्ड अनलॉक करने के लिए सदस्यता लें।", "viewPlans": "प्लान देखें",
   "barEnrollment.badge": "AIBE एवं स्टेट बार गाइड",
   "barEnrollment.title": "AIBE एवं स्टेट बार काउंसिल नामांकन",
   "barEnrollment.subtitle": "प्रोविजनल स्टेट बार नामांकन, ऑल इंडिया बार एग्जामिनेशन (AIBE) नियम, पंजीकरण प्रक्रिया, बेयर एक्ट रणनीति और डाउनलोड करने योग्य चेकलिस्ट।",

@@ -78,7 +78,7 @@ export function QuestionDesignPreview({
   const related = question.relatedQuestions || [];
   const isSharedAnswer = Boolean(answer?.questionId && String(answer.questionId) !== String(question._id));
   const sharedAnswerQuestion = isSharedAnswer ? related.find((item) => String(item._id) === String(answer?.questionId)) : undefined;
-  const text = isGujarati ? (question.questionTextGu || question.questionText) : question.questionText;
+  const text = cleanQuestionText(isGujarati ? (question.questionTextGu || question.questionText) : question.questionText);
   const monthNames: Record<string, string> = isGujarati
     ? { January: 'જાન્યુઆરી', February: 'ફેબ્રુઆરી', March: 'માર્ચ', April: 'એપ્રિલ', May: 'મે', June: 'જૂન', July: 'જુલાઈ', August: 'ઑગસ્ટ', September: 'સપ્ટેમ્બર', October: 'ઑક્ટોબર', November: 'નવેમ્બર', December: 'ડિસેમ્બર' }
     : {};
@@ -88,7 +88,6 @@ export function QuestionDesignPreview({
     return `${isGujarati ? monthNames[month] || month : month.slice(0, 3)}-${item.paper.year}`;
   };
   const examOccurrences = Array.from(new Set([occurrenceLabel(question), ...related.map(occurrenceLabel)].filter(Boolean)));
-  const examYears = Array.from(new Set(examOccurrences.map((occurrence) => occurrence.match(/\d{4}/)?.[0]).filter(Boolean)));
   const sections = isGujarati
     ? ['પ્રસ્તાવના', 'કાયદાકીય જોગવાઈઓ', 'યોજના અને પ્રક્રિયા', 'વ્યવહારુ ઉદાહરણ', 'મર્યાદાઓ', 'નિષ્કર્ષ']
     : ['Introduction', 'Legal provisions', 'Scheme and procedure', 'Practical example', 'Limitations', 'Conclusion'];
@@ -115,14 +114,14 @@ export function QuestionDesignPreview({
           </div>
           <span className="text-xs text-slate-500">{isGujarati ? 'પ્રશ્ન-વિશિષ્ટ જવાબ' : 'Question-specific answer'}</span>
         </div>
-        <h1 className="mt-4 max-w-4xl break-words text-xl font-bold leading-relaxed text-slate-950 sm:text-2xl">{isGujarati ? 'પ્રશ્ન' : 'Question'} {question.questionNumber}{text ? ` : ${text}` : ''}</h1>
+        <h1 className="mt-4 max-w-4xl break-words text-xl font-bold leading-relaxed text-slate-950 sm:text-2xl">{text}</h1>
         <p className="mt-2 text-sm text-slate-600">{isGujarati ? 'સેમેસ્ટર' : 'Semester'} {question.semester} · {question.subject}</p>
         <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
           <span className="rounded-full bg-indigo-50 px-3 py-1 text-indigo-800">{isGujarati ? 'યુનિવર્સિટી' : 'University'}: {question.paper?.university || 'GU'}</span>
-          {question.paper?.year && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{isGujarati ? 'પરીક્ષા' : 'Exam'}: {isGujarati ? monthNames[question.paper.examMonth || ''] || question.paper.examMonth : question.paper.examMonth || ''} {question.paper.year}</span>}
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800">{isGujarati ? `${examOccurrences.length} વખત પૂછાયો · વર્ષ: ${examYears.join(', ')}` : `Asked ${examOccurrences.length} times · Years: ${examYears.join(', ')}`}</span>
+          {examOccurrences.length > 1
+            ? <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{isGujarati ? 'પરીક્ષા સત્રો' : 'Exam sessions'}: {examOccurrences.join(', ')}</span>
+            : question.paper?.year && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{isGujarati ? 'પરીક્ષા' : 'Exam'}: {isGujarati ? monthNames[question.paper.examMonth || ''] || question.paper.examMonth : question.paper.examMonth || ''} {question.paper.year}</span>}
         </div>
-        {examOccurrences.length > 0 && <p className="mt-3 text-sm font-semibold text-indigo-800">{isGujarati ? 'પૂછાયેલા પરીક્ષા સત્રો:' : 'Exam occurrences:'} {examOccurrences.join(', ')}</p>}
       </section>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">

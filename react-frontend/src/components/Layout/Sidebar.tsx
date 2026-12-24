@@ -41,48 +41,48 @@ interface SidebarGroup {
   links: SidebarLink[];
 }
 
-const navigationGroups: SidebarGroup[] = [
+const getNavigationGroups = (t: ReturnType<typeof useLocale>['t']): SidebarGroup[] => [
   {
-    label: 'Overview',
+    label: t('overview'),
     links: [
-      { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
+      { label: t('dashboard'), to: '/dashboard', icon: LayoutDashboard },
     ],
   },
   {
-    label: 'Study',
+    label: t('study'),
     links: [
-      { label: 'Study Material', to: '/study', icon: BookOpen },
-      { label: 'Study Articles', to: '/study/articles', icon: Newspaper },
-      { label: 'Question Papers', to: '/papers', icon: FileText },
-      { label: 'Question Bank', to: '/questions', icon: ClipboardList },
-      { label: 'Subjects & Syllabi', to: '/syllabi', icon: GraduationCap },
-      { label: 'Law Mapping', to: '/law-mapping', icon: Scale },
+      { label: t('studyMaterial'), to: '/study', icon: BookOpen },
+      { label: t('studyArticles'), to: '/study/articles', icon: Newspaper },
+      { label: t('questionPapers'), to: '/papers', icon: FileText },
+      { label: t('questionBank'), to: '/questions', icon: ClipboardList },
+      { label: t('subjectsAndSyllabi'), to: '/syllabi', icon: GraduationCap },
+      { label: t('lawMapping'), to: '/law-mapping', icon: Scale },
     ],
   },
   {
-    label: 'Practice',
+    label: t('practice'),
     links: [
-      { label: 'Practice Tests', to: '/quizzes', icon: Trophy },
-      { label: 'Flashcards', to: '/flashcards', icon: BookMarked },
-      { label: 'Flashcard History', to: '/flashcard-history', icon: History },
+      { label: t('practiceTests'), to: '/quizzes', icon: Trophy },
+      { label: t('flashcards'), to: '/flashcards', icon: BookMarked },
+      { label: t('flashcardScores'), to: '/flashcard-history', icon: History },
     ],
   },
   {
-    label: 'Resources',
+    label: t('resources'),
     links: [
-      { label: 'Case Laws', to: '/case-laws', icon: Scale },
-      { label: 'Articles', to: '/articles', icon: FileText },
-      { label: 'Blogs', to: '/blogs', icon: Newspaper },
-      { label: 'Exam Schedule', to: '/exam-schedule', icon: CalendarDays },
-      { label: 'AIBE & Bar Enrollment', to: '/bar-enrollment', icon: ShieldCheck },
+      { label: t('caseLaws'), to: '/case-laws', icon: Scale },
+      { label: t('articles'), to: '/articles', icon: FileText },
+      { label: t('blogs'), to: '/blogs', icon: Newspaper },
+      { label: t('examSchedule'), to: '/exam-schedule', icon: CalendarDays },
+      { label: t('aibeBarEnrollment'), to: '/bar-enrollment', icon: ShieldCheck },
     ],
   },
   {
-    label: 'My Workspace',
+    label: t('account'),
     links: [
-      { label: 'My Study', to: '/my-study', icon: Bookmark },
-      { label: 'Quiz History', to: '/quiz-history', icon: History },
-      { label: 'Recommendations', to: '/recommendations', icon: BrainCircuit },
+      { label: t('myStudy'), to: '/my-study', icon: Bookmark },
+      { label: t('quizHistory'), to: '/quiz-history', icon: History },
+      { label: t('recommendations'), to: '/recommendations', icon: BrainCircuit },
       { label: 'Plans & Billing', to: '/pricing', icon: CreditCard },
     ],
   },
@@ -121,7 +121,8 @@ function LinkItem({ link, onClose }: { link: SidebarLink; onClose: () => void })
 
 export function Sidebar({ open, onClose }: SidebarProps) {
   const { user, logout, updatePreferences } = useAuth();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, t } = useLocale();
+  const navigationGroups = getNavigationGroups(t);
 
   const handleLogout = () => {
     void logout();
@@ -144,7 +145,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
           {(user?.role === 'admin' || user?.role === 'feature_manager') && (
             <div className="mb-5 border-t border-slate-100 pt-4">
-              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Manage</p>
+              <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{t('manage')}</p>
               <div className="space-y-0.5">
                 {adminLinks.filter((link) => user?.role === 'admin' || link.to === '/admin/paid-features').map((link) => <LinkItem key={link.to} link={link} onClose={onClose} />)}
               </div>
@@ -155,22 +156,22 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="space-y-1 border-t border-slate-100 pt-3">
           <label className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] text-slate-600" htmlFor="sidebar-locale">
             <Globe2 className="h-4 w-4" aria-hidden="true" />
-            <span className="flex-1">Language</span>
+            <span className="flex-1">{t('language')}</span>
             <select id="sidebar-locale" value={locale} onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="max-w-20 border-0 bg-transparent text-right text-xs outline-none">
               <option value="en">English</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="or">ଓଡ଼ିଆ</option><option value="kn">ಕನ್ನಡ</option>
             </select>
           </label>
-          <LinkItem link={{ label: 'Contact / Feedback', to: '/contact', icon: MessageSquare }} onClose={onClose} />
-          <LinkItem link={{ label: 'Settings', to: '/my-study', icon: Settings }} onClose={onClose} />
+          <LinkItem link={{ label: t('contactFeedback'), to: '/contact', icon: MessageSquare }} onClose={onClose} />
+          <LinkItem link={{ label: t('settings'), to: '/my-study', icon: Settings }} onClose={onClose} />
           {user ? (
             <button type="button" onClick={handleLogout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>Sign out</span>
+              <span>{t('signOut')}</span>
             </button>
           ) : (
             <Link to="/login" onClick={onClose} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-primary-700 transition hover:bg-light-blue">
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Sign in</span>
+              <span>{t('signIn')}</span>
             </Link>
           )}
         </div>

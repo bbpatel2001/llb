@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-route
 import { useEffect, type ReactNode } from 'react';
 import { AuthProvider } from '@/context/AuthContext';
 import { useAuth } from '@/context/AuthContext';
+import { useLocale } from '@/context/LocaleContext';
 import { LocaleProvider } from '@/context/LocaleContext';
 import { AppShell } from '@/components';
 import {
@@ -123,6 +124,7 @@ function hasActiveSubscription(user: ReturnType<typeof useAuth>['user']): boolea
 
 function SubscribedRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const { t } = useLocale();
   const location = useLocation();
 
   if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
@@ -130,9 +132,9 @@ function SubscribedRoute({ children }: { children: ReactNode }) {
   if (user.role === 'student' && !hasActiveSubscription(user)) {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-amber-950">Subscription required</h1>
-        <p className="mt-3 text-sm leading-6 text-amber-900">Your student account needs an active subscription to access this page.</p>
-        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View subscription plans</a>
+        <h1 className="text-2xl font-bold text-amber-950">{t('subscriptionRequired')}</h1>
+        <p className="mt-3 text-sm leading-6 text-amber-900">{t('subscriptionMessage')}</p>
+        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{t('viewPlans')}</a>
       </div>
     );
   }
@@ -141,6 +143,7 @@ function SubscribedRoute({ children }: { children: ReactNode }) {
 
 function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { t } = useLocale();
   const location = useLocation();
   const allowed = location.pathname === '/questions'
     || location.pathname.startsWith('/questions/')
@@ -149,7 +152,7 @@ function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
   if (user?.role === 'demo' && !allowed) {
     return (
       <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-amber-950">Subscription required</h1>
+        <h1 className="text-2xl font-bold text-amber-950">{t('subscriptionRequired')}</h1>
         <p className="mt-3 text-sm leading-6 text-amber-900">This demo account can view only the IMP-Dec-26 questions and their answers.</p>
         <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View subscription plans</a>
       </div>
@@ -183,8 +186,8 @@ function App() {
             <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
             <Route path="/admin/watermark" element={<AdminRoute><AdminWatermarkPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
-            <Route path="/syllabi" element={<SubscribedRoute><SyllabusPage /></SubscribedRoute>} />
-            <Route path="/syllabi/:syllabusId" element={<SubscribedRoute><SyllabusDetailPage /></SubscribedRoute>} />
+            <Route path="/syllabi" element={<SyllabusPage />} />
+            <Route path="/syllabi/:syllabusId" element={<SyllabusDetailPage />} />
             <Route path="/law-mapping" element={<LawMappingPage />} />
             <Route path="/law-mapping/:slug" element={<LawMappingDetailPage />} />
             <Route path="/articles" element={<ArticlesPage />} />
