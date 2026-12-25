@@ -9,7 +9,7 @@ const voiceLanguages: Record<SpeechLanguage, string> = {
   en: 'en-IN', gu: 'gu-IN', mr: 'mr-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', or: 'or-IN', kn: 'kn-IN',
 };
 
-const MAX_CHUNK_LENGTH = 220;
+const MAX_CHUNK_LENGTH = 500;
 let featureCheck: Promise<{ enabled: boolean; requiresPayment: boolean; allowedRoles?: string[]; enforcementEnabled: boolean }> | null = null;
 
 function canUseTextToSpeech(role: string | undefined, activeSubscription: boolean | undefined, feature: { enabled: boolean; requiresPayment: boolean; allowedRoles?: string[] } | undefined, privileged: boolean | undefined, enforcementEnabled: boolean | undefined) {
@@ -22,13 +22,13 @@ function canUseTextToSpeech(role: string | undefined, activeSubscription: boolea
 }
 
 function splitText(text: string): string[] {
-  const sentences = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?।॥])\s+/);
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
   const chunks: string[] = [];
   let current = '';
-  sentences.forEach((sentence) => {
-    if (!sentence) return;
-    if ((current + ' ' + sentence).trim().length <= MAX_CHUNK_LENGTH) current = `${current} ${sentence}`.trim();
-    else { if (current) chunks.push(current); current = sentence; }
+  words.forEach((word) => {
+    if (!word) return;
+    if ((current + ' ' + word).trim().length <= MAX_CHUNK_LENGTH) current = `${current} ${word}`.trim();
+    else { if (current) chunks.push(current); current = word; }
   });
   if (current) chunks.push(current);
   return chunks.length ? chunks : [text.trim()];

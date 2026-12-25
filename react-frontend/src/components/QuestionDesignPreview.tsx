@@ -78,7 +78,7 @@ export function QuestionDesignPreview({
   const related = question.relatedQuestions || [];
   const isSharedAnswer = Boolean(answer?.questionId && String(answer.questionId) !== String(question._id));
   const sharedAnswerQuestion = isSharedAnswer ? related.find((item) => String(item._id) === String(answer?.questionId)) : undefined;
-  const text = cleanQuestionText(isGujarati ? (question.questionTextGu || question.questionText) : question.questionText);
+  const text = cleanQuestionText(question.questionTextTranslations?.[locale] || (isGujarati ? question.questionTextGu : undefined) || question.questionText);
   const monthNames: Record<string, string> = isGujarati
     ? { January: 'જાન્યુઆરી', February: 'ફેબ્રુઆરી', March: 'માર્ચ', April: 'એપ્રિલ', May: 'મે', June: 'જૂન', July: 'જુલાઈ', August: 'ઑગસ્ટ', September: 'સપ્ટેમ્બર', October: 'ઑક્ટોબર', November: 'નવેમ્બર', December: 'ડિસેમ્બર' }
     : {};
@@ -145,7 +145,7 @@ export function QuestionDesignPreview({
           {languageFallback && isGujarati && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">ગુજરાતી જવાબ ઉપલબ્ધ નથી; English જવાબ દર્શાવવામાં આવ્યો છે.</div>}
 
           {answer ? (
-            <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <article data-answer-start="true" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{isGujarati ? 'સંપૂર્ણ જવાબ' : 'Complete answer'}</p>
