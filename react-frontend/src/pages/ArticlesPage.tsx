@@ -5,6 +5,7 @@ import { EmptyState, ErrorMessage, LoadingSpinner } from '@/components';
 import { articlesApi } from '@/lib/articlesApi';
 import { getErrorMessage, formatDate } from '@/lib/utils';
 import { Article } from '@/types/article';
+import { useLocale } from '@/context/LocaleContext';
 
 const categoryLabels: Record<Article['category'], string> = {
   'subject-guide': 'Subject guides',
@@ -14,6 +15,7 @@ const categoryLabels: Record<Article['category'], string> = {
 };
 
 export function ArticlesPage() {
+  const { t } = useLocale();
   const [articles, setArticles] = useState<Article[]>([]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -32,14 +34,14 @@ export function ArticlesPage() {
   return (
     <div className="space-y-8">
       <header className="max-w-3xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-700">Learn the law</p>
-        <h1 className="mt-2 text-3xl font-bold text-gray-900 sm:text-4xl">Articles</h1>
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-700">{t('learnTheLaw')}</p>
+        <h1 className="mt-2 text-3xl font-bold text-gray-900 sm:text-4xl">{t('articles')}</h1>
         <p className="mt-3 text-lg leading-7 text-gray-600">Original, topic-focused explanations that connect legal principles with authorities, syllabus topics, and exam preparation.</p>
       </header>
 
       <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
         <div className="grid gap-3 md:grid-cols-[1fr_13rem]">
-          <label className="relative block"><span className="sr-only">Search articles</span><Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search articles, subjects, or topics..." className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500" /></label>
+          <label className="relative block"><span className="sr-only">{t('searchArticles')}</span><Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" aria-hidden="true" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('searchArticlesPlaceholder')} className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500" /></label>
           <label><span className="sr-only">Filter articles by category</span><select value={category} onChange={(event) => setCategory(event.target.value)} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500"><option value="">All categories</option>{Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         </div>
       </section>
