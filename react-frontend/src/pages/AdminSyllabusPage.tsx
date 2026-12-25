@@ -4,6 +4,7 @@ import { adminSyllabusApi, adminWorkflowApi } from '@/lib/api';
 import { Syllabus } from '@/types';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 const exampleSyllabus = {
   university: 'Goa University',
@@ -37,6 +38,7 @@ async function sha256Text(value: string): Promise<string> {
 }
 
 export function AdminSyllabusPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [syllabi, setSyllabi] = useState<Syllabus[]>([]);
   const [jsonText, setJsonText] = useState(JSON.stringify(exampleSyllabus, null, 2));
@@ -70,7 +72,7 @@ export function AdminSyllabusPage() {
   useEffect(() => { void loadSyllabi(); }, [loadSyllabi]);
 
   if (!user || user.role !== 'admin') {
-    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">{t('administratorAccessRequired')}</h1></div>;
   }
 
   const createDraft = async () => {

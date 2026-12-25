@@ -4,8 +4,10 @@ import { adminWorkflowApi, syllabiApi } from '@/lib/api';
 import { Syllabus, SyllabusTopic } from '@/types';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 export function AdminBulkMappingPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [syllabi, setSyllabi] = useState<Syllabus[]>([]);
   const [topics, setTopics] = useState<SyllabusTopic[]>([]);
@@ -33,7 +35,7 @@ export function AdminBulkMappingPage() {
       .catch((requestError) => setError(getErrorMessage(requestError)));
   }, [syllabusId]);
 
-  if (!user || user.role !== 'admin') return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+  if (!user || user.role !== 'admin') return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">{t('administratorAccessRequired')}</h1></div>;
 
   const selectedSyllabus = syllabi.find((syllabus) => syllabus._id === syllabusId);
   const save = async () => {

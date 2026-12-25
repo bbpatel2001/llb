@@ -13,7 +13,7 @@ interface AuthPageProps {
 
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === 'register';
-  const { login, register } = useAuth();
+  const { login, register, googleLogin } = useAuth();
   const { t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,6 +31,28 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotMessage, setForgotMessage] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
+
+  const handleGoogleLogin = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const credential = await new Promise<string>((resolve, reject) => {
+        const win = window as Window & { google?: any };
+        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+        if (!clientId || !win.google?.accounts?.id) return reject(new Error('Google sign-in is not configured'));
+        win.google.accounts.id.initialize({ client_id: clientId, callback: (response: { credential?: string }) => response.credential ? resolve(response.credential) : reject(new Error('Google sign-in was cancelled')) });
+        win.google.accounts.id.prompt((notification: { isNotDisplayed?: () => boolean; isSkippedMoment?: () => boolean }) => {
+          if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) reject(new Error('Google sign-in was cancelled'));
+        });
+      });
+      const sessionUser = await googleLogin(credential);
+      navigate(sessionUser.profileComplete ? ((location.state as { from?: string } | null)?.from || '/dashboard') : '/complete-profile', { replace: true });
+    } catch (socialError) {
+      setError(getErrorMessage(socialError));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSemesterChange = (value: string) => {
     const semester = Number(value);
@@ -198,6 +220,14 @@ export function AuthPage({ mode }: AuthPageProps) {
         {!forgotMode && <button type="submit" disabled={submitting} className="w-full rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
           {submitting ? t('pleaseWait') : isRegister ? t('createAccount') : t('signIn')}
         </button>}
+        {!isRegister && !forgotMode && import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true' && (
+          <>
+            <div className="flex items-center gap-3 text-xs text-gray-400"><span className="h-px flex-1 bg-gray-200" />or<span className="h-px flex-1 bg-gray-200" /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" disabled={submitting} onClick={() => void handleGoogleLogin()} className="rounded border border-gray-300 px-4 py-2 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">Continue with Google</button>
+            </div>
+          </>
+        )}
       </form>
 
       <p className="mt-6 text-center text-sm text-gray-600">

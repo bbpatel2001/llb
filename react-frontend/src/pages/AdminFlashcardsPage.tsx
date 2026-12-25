@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { adminApi, flashcardsApi } from '@/lib/api';
 import { Flashcard, FlashcardDeck } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 interface AdminDeckResponse {
   deck: FlashcardDeck;
@@ -14,6 +15,7 @@ interface AdminDeckResponse {
 }
 
 export function AdminFlashcardsPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [decks, setDecks] = useState<FlashcardDeck[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState('');
@@ -61,7 +63,7 @@ export function AdminFlashcardsPage() {
   }, [selectedDeckId, user]);
 
   if (!user || user.role !== 'admin') {
-    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">{t('administratorAccessRequired')}</h1></div>;
   }
 
   return (

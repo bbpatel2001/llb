@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { useAuth } from '@/context/AuthContext';
+import { useLocale } from '@/context/LocaleContext';
 import { adminDashboardApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/utils';
 
@@ -138,6 +139,7 @@ function QuickAction({ to, icon: Icon, title, description, tone }: { to: string;
 }
 
 export function AdminDashboardPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [r2Questions, setR2Questions] = useState<R2Question[]>([]);
@@ -190,7 +192,7 @@ export function AdminDashboardPage() {
   }, [overview]);
 
   if (!user || user.role !== 'admin') {
-    return <div className="rounded-2xl bg-white p-10 text-center shadow-sm"><ShieldCheck className="mx-auto h-10 w-10 text-gray-400" /><h1 className="mt-4 text-2xl font-bold text-gray-900">Administrator access required</h1><p className="mt-2 text-gray-500">This workspace is available only to platform administrators.</p></div>;
+    return <div className="rounded-2xl bg-white p-10 text-center shadow-sm"><ShieldCheck className="mx-auto h-10 w-10 text-gray-400" /><h1 className="mt-4 text-2xl font-bold text-gray-900">{t('administratorAccessRequired')}</h1><p className="mt-2 text-gray-500">{t('adminWorkspaceOnly')}</p></div>;
   }
 
   return (
