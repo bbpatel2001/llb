@@ -5,6 +5,7 @@ import { authApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/utils';
 import { TurnstileWidget } from '@/components/TurnstileWidget';
 import { Locale } from '@/i18n';
+import { useLocale } from '@/context/LocaleContext';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
@@ -13,6 +14,7 @@ interface AuthPageProps {
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === 'register';
   const { login, register } = useAuth();
+  const { t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const [name, setName] = useState('');
@@ -101,7 +103,7 @@ export function AuthPage({ mode }: AuthPageProps) {
 
   return (
     <div className="mx-auto max-w-md rounded-lg bg-white p-8 shadow">
-      <h1 className="text-2xl font-bold text-gray-900">{isRegister ? 'Create your account' : 'Sign in'}</h1>
+      <h1 className="text-2xl font-bold text-gray-900">{isRegister ? t('createAccount') : t('signIn')}</h1>
       <p className="mt-2 text-sm text-gray-600">
         {isRegister ? 'Create a student account to take quizzes and generate study content.' : 'Sign in to access quizzes and authenticated study actions.'}
       </p>
@@ -109,12 +111,12 @@ export function AuthPage({ mode }: AuthPageProps) {
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         {isRegister && (
           <label className="block text-sm font-medium text-gray-700">
-            Name
+            {t('name')}
             <input value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={120} className="mt-1 w-full rounded border px-3 py-2" />
           </label>
         )}
         <label className="block text-sm font-medium text-gray-700">
-          Email
+          {t('email')}
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required className="mt-1 w-full rounded border px-3 py-2" />
         </label>
         {isRegister && (
@@ -133,7 +135,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           </label>
         )}
         <label className="block text-sm font-medium text-gray-700">
-          Password
+          {t('password')}
           <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} className="mt-1 w-full rounded border px-3 py-2" />
         </label>
 
@@ -169,12 +171,12 @@ export function AuthPage({ mode }: AuthPageProps) {
           </>
         )}
 
-        {!isRegister && <button type="button" onClick={() => setForgotMode((value) => !value)} className="text-sm font-semibold text-primary-700 hover:underline">{forgotMode ? 'Back to sign in' : 'Forgot password?'}</button>}
+        {!isRegister && <button type="button" onClick={() => setForgotMode((value) => !value)} className="text-sm font-semibold text-primary-700 hover:underline">{forgotMode ? t('backToSignIn') : t('forgotPassword')}</button>}
 
         {forgotMode && !isRegister && (
           <div className="rounded bg-blue-50 p-3 text-sm text-blue-800">
-            Enter your email, then check your inbox for a reset link.
-            <button type="button" onClick={handleForgotPassword} disabled={submitting || !email} className="mt-3 block rounded bg-primary-600 px-3 py-2 font-semibold text-white disabled:opacity-50">{submitting ? 'Sending…' : 'Send reset link'}</button>
+            {t('resetLinkHelp')}
+            <button type="button" onClick={handleForgotPassword} disabled={submitting || !email} className="mt-3 block rounded bg-primary-600 px-3 py-2 font-semibold text-white disabled:opacity-50">{submitting ? t('sending') : t('sendResetLink')}</button>
           </div>
         )}
 
@@ -188,20 +190,20 @@ export function AuthPage({ mode }: AuthPageProps) {
             disabled={submitting || !email}
             className="w-full rounded border border-primary-600 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-50"
           >
-            {submitting ? 'Sending…' : 'Resend verification email'}
+            {submitting ? t('sending') : t('resendVerification')}
           </button>
         )}
         {successMessage && <p className="rounded bg-green-50 p-3 text-sm text-green-700">{successMessage}</p>}
         {forgotMessage && <p className="rounded bg-green-50 p-3 text-sm text-green-700">{forgotMessage}</p>}
         {!forgotMode && <button type="submit" disabled={submitting} className="w-full rounded bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
-          {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
+          {submitting ? t('pleaseWait') : isRegister ? t('createAccount') : t('signIn')}
         </button>}
       </form>
 
       <p className="mt-6 text-center text-sm text-gray-600">
-        {isRegister ? 'Already have an account?' : 'Need an account?'}{' '}
+        {isRegister ? t('alreadyAccount') : t('needAccount')}{' '}
         <Link className="font-semibold text-primary-700 hover:underline" to={isRegister ? '/login' : '/register'}>
-          {isRegister ? 'Sign in' : 'Register'}
+          {isRegister ? t('signIn') : t('register')}
         </Link>
       </p>
     </div>

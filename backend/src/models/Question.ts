@@ -9,6 +9,8 @@ export interface IQuestion extends Document {
   marks: number;
   questionText: string;
   questionTextGu?: string;
+  /** Small, searchable question text translations stay in MongoDB. */
+  questionTextTranslations?: Record<string, string>;
   relatedQuestionIds?: mongoose.Types.ObjectId[];
   options?: Array<{
     label: string;
@@ -90,6 +92,11 @@ const QuestionSchema = new Schema<IQuestion>(
     type: String,
     trim: true,
   },
+    questionTextTranslations: {
+      type: Map,
+      of: String,
+      default: {},
+    },
     relatedQuestionIds: [{ type: Schema.Types.ObjectId, ref: 'Question' }],
     options: [
       {

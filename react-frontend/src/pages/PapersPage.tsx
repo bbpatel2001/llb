@@ -126,7 +126,7 @@ export function PapersPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-secondary">{t('showingPapers', { shown: visiblePapers.length, total: filteredPapers.length })}</p>
-            <div className="flex items-center gap-2 text-[10px] text-secondary"><span className="hidden sm:inline">View:</span><button type="button" className="rounded border border-primary-200 bg-light-blue p-1.5 text-primary-700" aria-label="Grid view"><Grid2X2 className="h-3.5 w-3.5" /></button><button type="button" className="rounded p-1.5 hover:bg-slate-100" aria-label="List view"><List className="h-3.5 w-3.5" /></button></div>
+            <div className="flex items-center gap-2 text-[10px] text-secondary"><span className="hidden sm:inline">{t('view')}:</span><button type="button" className="rounded border border-primary-200 bg-light-blue p-1.5 text-primary-700" aria-label={t('gridView')}><Grid2X2 className="h-3.5 w-3.5" /></button><button type="button" className="rounded p-1.5 hover:bg-slate-100" aria-label={t('listView')}><List className="h-3.5 w-3.5" /></button></div>
           </div>
 
           {loading ? <LoadingSpinner /> : error ? <ErrorMessage message={error} onRetry={fetchPapers} /> : <><PaperList papers={visiblePapers} />{paperPages > 1 && <Pagination page={page} pages={paperPages} onPageChange={setPage} />}</>}
@@ -147,5 +147,6 @@ function StatRow({ icon, value, label }: { icon: React.ReactNode; value: number;
 }
 
 function Pagination({ page, pages, onPageChange }: { page: number; pages: number; onPageChange: (page: number) => void }) {
-  return <div className="flex items-center justify-center gap-3 pt-2"><button type="button" disabled={page === 1} onClick={() => onPageChange(page - 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" />Previous</button><span className="text-xs text-slate-500">Page {page} of {pages}</span><button type="button" disabled={page === pages} onClick={() => onPageChange(page + 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">Next<ChevronRight className="h-3.5 w-3.5" /></button></div>;
+  const { t } = useLocale();
+  return <div className="flex items-center justify-center gap-3 pt-2"><button type="button" disabled={page === 1} onClick={() => onPageChange(page - 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" />{t('previous')}</button><span className="text-xs text-slate-500">{t('pageOf', { page, pages })}</span><button type="button" disabled={page === pages} onClick={() => onPageChange(page + 1)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">{t('next')}<ChevronRight className="h-3.5 w-3.5" /></button></div>;
 }

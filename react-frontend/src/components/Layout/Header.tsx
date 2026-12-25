@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useLocale } from '@/context/LocaleContext';
 import { BrandMark } from './BrandMark';
+import { localeLabels, supportedLocales } from '@/i18n';
 
 interface HeaderProps {
   showNavigation: boolean;
@@ -48,7 +49,7 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
             <Globe2 className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">Language</span>
             <select id="header-locale" value={locale} aria-label="Language" onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="max-w-[92px] cursor-pointer border-0 bg-transparent pr-1 text-xs text-slate-600 outline-none sm:max-w-none">
-              <option value="en">English</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="or">ଓଡ଼ିଆ</option><option value="kn">ಕನ್ನಡ</option>
+              {supportedLocales.map((code) => <option key={code} value={code}>{localeLabels[code]}</option>)}
             </select>
           </label>
           {user && <button type="button" className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Notifications">

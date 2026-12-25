@@ -5,6 +5,7 @@ import { ErrorMessage, LoadingSpinner } from '@/components';
 import { syllabiApi } from '@/lib/api';
 import { Question, Syllabus, SyllabusTopic } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 function categoryLabel(category: Syllabus['courseCategory']): string {
   return category.replace('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -36,6 +37,7 @@ function TopicTree({ topics, selectedTopicKey, onSelect }: { topics: SyllabusTop
 }
 
 export function SyllabusDetailPage() {
+  const { t } = useLocale();
   const { syllabusId } = useParams<{ syllabusId: string }>();
   const [syllabus, setSyllabus] = useState<Syllabus | null>(null);
   const [topics, setTopics] = useState<SyllabusTopic[]>([]);
@@ -74,7 +76,7 @@ export function SyllabusDetailPage() {
 
   if (loading) return <LoadingSpinner />;
   if (error && !syllabus) return <ErrorMessage message={error} />;
-  if (!syllabus) return <div className="rounded-lg bg-white p-8 text-center shadow">Syllabus not found.</div>;
+  if (!syllabus) return <div className="rounded-lg bg-white p-8 text-center shadow">{t('syllabusNotFound')}</div>;
 
   return (
     <div className="space-y-6">

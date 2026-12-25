@@ -5,3 +5,14 @@ export function cleanQuestionText(value: string): string {
     '',
   ).trim();
 }
+
+export function questionTextForLocale(question: Pick<QuestionTextRecord, 'questionText' | 'questionTextGu' | 'questionTextTranslations'>, locale: string): string {
+  const translated = question.questionTextTranslations?.[locale];
+  return cleanQuestionText(translated || (locale === 'gu' ? question.questionTextGu : undefined) || question.questionText);
+}
+
+type QuestionTextRecord = {
+  questionText: string;
+  questionTextGu?: string;
+  questionTextTranslations?: Partial<Record<string, string>>;
+};

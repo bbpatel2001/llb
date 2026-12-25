@@ -5,12 +5,14 @@ import { Quiz, QuizQuestion, Question } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 function populatedQuestion(entry: QuizQuestion): Question | null {
   return typeof entry.questionId === 'object' ? entry.questionId : null;
 }
 
 export function QuizPage() {
+  const { t } = useLocale();
   const { quizId } = useParams<{ quizId: string }>();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -115,16 +117,16 @@ export function QuizPage() {
   if (!quizId) {
     return (
       <div className="space-y-6">
-        <div><h1 className="text-3xl font-bold text-gray-900">Practice Tests</h1><p className="mt-2 text-gray-600">Choose a published quiz from the question bank.</p></div>
+        <div><h1 className="text-3xl font-bold text-gray-900">{t('practiceTests')}</h1><p className="mt-2 text-gray-600">{t('choosePublishedQuiz')}</p></div>
         <div className="rounded-xl border border-primary-200 bg-primary-50 p-6 shadow-sm"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-primary-700">Personalized timed exam</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Start a real countdown exam</h2><p className="mt-2 max-w-2xl text-sm text-gray-700">Generate an exam from your Semester {user?.llbSemester || 1} answerable questions. Answers save as you go and the exam submits automatically when time ends.</p>{timedAvailability && !timedAvailability.canStart && <p className="mt-3 text-sm font-semibold text-red-700">Unavailable: only {timedAvailability.available} verified answerable questions are available; at least {timedAvailability.minimumRequired} are required.</p>}</div><div className="flex items-center gap-2"><select value={timedCount} onChange={(event) => setTimedCount(Number(event.target.value))} disabled={!timedAvailability?.canStart} className="rounded-lg border border-primary-200 bg-white px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"><option value={10}>10 questions</option><option value={20}>20 questions</option><option value={30}>30 questions</option></select><button type="button" onClick={() => void createTimedExam()} disabled={working || !timedAvailability?.canStart} className="rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{working ? 'Preparing…' : timedAvailability?.canStart ? 'Start timed exam' : 'Not available'}</button></div></div></div>
         {quizzes.length === 0 ? (
           <div className="rounded-xl bg-white p-8 shadow-sm ring-1 ring-gray-100">
-            <h2 className="text-xl font-semibold text-gray-900">Published practice tests are coming soon</h2>
+            <h2 className="text-xl font-semibold text-gray-900">{t('publishedTestsComingSoon')}</h2>
             <p className="mt-2 max-w-2xl leading-6 text-gray-600">There are no reviewed, published quizzes available yet. Start learning with the original study guides and question bank while practice tests are prepared from verified questions with answer options.</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/questions" className="rounded-lg bg-primary-600 px-4 py-2.5 font-semibold text-white hover:bg-primary-700">Open question bank</Link>
-              <Link to="/study" className="rounded-lg border border-primary-200 px-4 py-2.5 font-semibold text-primary-700 hover:bg-primary-50">Study original guides</Link>
-              <Link to="/flashcards" className="rounded-lg border border-gray-300 px-4 py-2.5 font-semibold text-gray-700 hover:bg-gray-50">Review flashcards</Link>
+              <Link to="/questions" className="rounded-lg bg-primary-600 px-4 py-2.5 font-semibold text-white hover:bg-primary-700">{t('openQuestionBank')}</Link>
+              <Link to="/study" className="rounded-lg border border-primary-200 px-4 py-2.5 font-semibold text-primary-700 hover:bg-primary-50">{t('studyOriginalGuides')}</Link>
+              <Link to="/flashcards" className="rounded-lg border border-gray-300 px-4 py-2.5 font-semibold text-gray-700 hover:bg-gray-50">{t('reviewFlashcards')}</Link>
             </div>
           </div>
         ) : (
