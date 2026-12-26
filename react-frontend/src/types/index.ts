@@ -33,6 +33,7 @@ export interface Question {
   questionNumber: string;
   questionText: string;
   questionTextGu?: string;
+  questionTextTranslations?: Partial<Record<string, string>>;
   type: 'LONG' | 'SHORT' | 'MCQ' | 'CASE_STUDY' | 'DESCRIPTIVE';
   marks?: number;
   semester: number;
@@ -157,6 +158,7 @@ export interface User {
   subscription?: UserSubscription;
   aibeAccess?: { status: 'inactive' | 'active' | 'expired'; validUntil?: string };
   purchasedQuizIds?: string[];
+  profileComplete?: boolean;
   createdAt?: string;
 }
 

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useLocale } from '@/context/LocaleContext';
 import { BrandMark } from './BrandMark';
+import { localeLabels, supportedLocales } from '@/i18n';
 
 interface HeaderProps {
   showNavigation: boolean;
@@ -35,7 +36,7 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
         <Link to={user ? '/dashboard' : '/'} className="shrink-0"><BrandMark /></Link>
         <div className="hidden text-[10px] leading-3 text-slate-400 xl:block">{t('headerTagline')}</div>
 
-        {!user && <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex" aria-label="Public navigation"><Link to="/exam-schedule" className="hover:text-primary-700">Exam Schedule</Link><Link to="/about" className="hover:text-primary-700">About</Link><a href="/#features" className="hover:text-primary-700">Features</a><a href="/#study-loop" className="hover:text-primary-700">How it works</a><Link to="/contact" className="hover:text-primary-700">Contact</Link></nav>}
+        {!user && <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex" aria-label="Public navigation"><Link to="/exam-schedule" className="hover:text-primary-700">{t('examSchedule')}</Link><Link to="/about" className="hover:text-primary-700">{t('about')}</Link><a href="/#features" className="hover:text-primary-700">{t('features')}</a><a href="/#study-loop" className="hover:text-primary-700">{t('howItWorks')}</a><Link to="/contact" className="hover:text-primary-700">{t('contact')}</Link></nav>}
 
         <form onSubmit={submitSearch} className={`${user ? 'hidden md:block' : 'hidden'} relative ml-auto w-full max-w-[490px]`}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -48,17 +49,17 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
             <Globe2 className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">Language</span>
             <select id="header-locale" value={locale} aria-label="Language" onChange={(event) => { const nextLocale = event.target.value as typeof locale; setLocale(nextLocale); if (user) void updatePreferences({ examLanguage: nextLocale }); }} className="max-w-[92px] cursor-pointer border-0 bg-transparent pr-1 text-xs text-slate-600 outline-none sm:max-w-none">
-              <option value="en">English</option><option value="gu">ગુજરાતી</option><option value="mr">मराठी</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option><option value="or">ଓଡ଼ିଆ</option><option value="kn">ಕನ್ನಡ</option>
+              {supportedLocales.map((code) => <option key={code} value={code}>{localeLabels[code]}</option>)}
             </select>
           </label>
           {user && <button type="button" className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Notifications">
             <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
             <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
           </button>}
-          <Link to={user ? '/my-study' : '/login'} className={`${user ? 'px-1.5 py-1.5' : 'px-2 py-2'} flex items-center gap-2 rounded-lg text-xs font-semibold text-slate-700 transition hover:bg-slate-100`}>
+          <Link to={user ? '/my-study' : '/login'} aria-label={user ? user.name : t('signIn')} className={`${user ? 'px-1.5 py-1.5' : 'px-2 py-2'} flex items-center gap-2 rounded-lg text-xs font-semibold text-slate-700 transition hover:bg-slate-100`}>
             {user ? <><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 font-semibold text-white">{initials}</span><span className="hidden max-w-24 truncate sm:inline">{user.name}</span><span className="hidden text-slate-400 sm:inline">⌄</span></> : <><UserCircle className="h-5 w-5" /><span>Sign in</span></>}
           </Link>
-          {!user && <Link to="/register" className="hidden rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 sm:inline-flex">Get started</Link>}
+          {!user && <Link to="/register" className="hidden rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 sm:inline-flex">{t('createAccount')}</Link>}
         </div>
       </div>
     </header>

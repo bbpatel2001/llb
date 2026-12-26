@@ -9,7 +9,7 @@ import { isAnswerLanguage } from '../config/languages';
 
 const router = Router();
 
-function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'mobileNumber' | 'role' | 'verified' | 'university' | 'llbSemester' | 'examLanguage' | 'subscription' | 'aibeAccess' | 'purchasedQuizIds'>) {
+function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'mobileNumber' | 'role' | 'verified' | 'university' | 'llbSemester' | 'examLanguage' | 'subscription' | 'aibeAccess' | 'purchasedQuizIds' | 'profileComplete'>) {
   return {
     id: user._id.toString(),
     name: user.name,
@@ -23,6 +23,7 @@ function publicUser(user: Pick<IUser, '_id' | 'name' | 'email' | 'mobileNumber' 
     subscription: user.subscription || { plan: 'free', status: 'inactive' },
     aibeAccess: user.aibeAccess || { status: 'inactive' },
     purchasedQuizIds: (user.purchasedQuizIds || []).map((id) => id.toString()),
+    profileComplete: Boolean(user.profileComplete || (user.mobileNumber && user.university && user.llbSemester)),
   };
 }
 
@@ -92,6 +93,7 @@ router.post('/register', async (req: Request, res: Response): Promise<any> => {
       university,
       llbSemester,
       examLanguage,
+      profileComplete: true,
       emailVerificationTokenHash: hashResetToken(verificationToken),
       emailVerificationExpiresAt: verificationExpiresAt,
     });
@@ -214,6 +216,48 @@ router.post('/login', async (req: Request, res: Response): Promise<any> => {
   }
 });
 
+router.post('/social/google', async (req: Request, res: Response): Promise<any> => {
+  try {
+    const idToken = typeof req.body.idToken === 'string' ? req.body.idToken : '';
+    if (process.env.ENABLE_GOOGLE_LOGIN !== 'true') return res.status(404).json({ error: 'Google sign-in is disabled' });
+    if (!idToken || !process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google sign-in is not configured' });
+    const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!response.ok) return res.status(401).json({ error: 'Invalid Google sign-in token' });
+    const payload = await response.json() as { aud?: string; sub?: string; email?: string; email_verified?: string; name?: string };
+    if (payload.aud !== process.env.GOOGLE_CLIENT_ID || !payload.sub || !payload.email || payload.email_verified !== 'true') {
+      return res.status(401).json({ error: 'Google account could not be verified' });
+    }
+    return completeSocialLogin(res, 'google', payload.sub, payload.email, payload.name || payload.email.split('@')[0]);
+  } catch (error) {
+    return sendServerError(res, error);
+  }
+});
+
+async function completeSocialLogin(res: Response, provider: 'google', providerUserId: string, email: string, name: string): Promise<any> {
+  const normalizedEmail = email.trim().toLowerCase();
+  let user: IUser | null = await User.findOne({ authProviders: { $elemMatch: { provider, providerUserId } } }).select('+passwordHash') as unknown as IUser | null;
+  if (!user) {
+    user = await User.findOne({ email: normalizedEmail }).select('+passwordHash') as unknown as IUser | null;
+    if (user) return res.status(409).json({ error: 'An account already exists with this email. Sign in with your password first, then link this social account.' });
+    user = await User.create({
+      name: name.trim().slice(0, 120) || 'Student',
+      email: normalizedEmail,
+      mobileNumber: '',
+      role: 'student',
+      active: true,
+      verified: true,
+      university: '',
+      llbSemester: undefined,
+      profileComplete: false,
+      authProviders: [{ provider, providerUserId }],
+    });
+  }
+  user.lastLoginAt = new Date();
+  await user.save();
+  const responseUser = publicUser(user);
+  return res.json({ user: responseUser, token: createAccessToken(responseUser) });
+}
+
 router.post('/forgot-password', async (req: Request, res: Response): Promise<any> => {
   if (!(await verifyTurnstile(req, req.body.turnstileToken))) return res.status(400).json({ error: 'CAPTCHA verification failed' });
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -266,12 +310,14 @@ router.get('/me', authenticate, async (req: Request, res: Response): Promise<any
 
 router.patch('/preferences', authenticate, async (req: Request, res: Response): Promise<any> => {
   const university = req.body.university === undefined ? undefined : String(req.body.university).trim();
+  const mobileNumber = req.body.mobileNumber === undefined ? undefined : String(req.body.mobileNumber).trim();
   const llbSemester = req.body.llbSemester === undefined ? undefined : Number(req.body.llbSemester);
   const examLanguage = req.body.examLanguage;
   if (university !== undefined && (university.length < 2 || university.length > 160)) return res.status(400).json({ error: 'University name must be between 2 and 160 characters' });
+  if (mobileNumber !== undefined && !validMobileNumber(mobileNumber)) return res.status(400).json({ error: 'A valid mobile number (10 to 15 digits) is required' });
   if (llbSemester !== undefined && (!Number.isInteger(llbSemester) || llbSemester < 1 || llbSemester > 6)) return res.status(400).json({ error: 'LLB semester must be between 1 and 6' });
   if (examLanguage !== undefined && !isAnswerLanguage(examLanguage)) return res.status(400).json({ error: 'Please select a valid exam language' });
-  const updates = { ...(university === undefined ? {} : { university }), ...(llbSemester === undefined ? {} : { llbSemester }), ...(examLanguage === undefined ? {} : { examLanguage }) };
+  const updates = { ...(university === undefined ? {} : { university }), ...(mobileNumber === undefined ? {} : { mobileNumber }), ...(llbSemester === undefined ? {} : { llbSemester }), ...(examLanguage === undefined ? {} : { examLanguage }), ...(university && mobileNumber && llbSemester ? { profileComplete: true } : {}) };
   const user = await User.findByIdAndUpdate(req.user!.id, { $set: updates }, { new: true });
   if (!user) return res.status(404).json({ error: 'User not found' });
   return res.json({ user: publicUser(user) });

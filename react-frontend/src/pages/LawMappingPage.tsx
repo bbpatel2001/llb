@@ -5,8 +5,10 @@ import { EmptyState, ErrorMessage, LoadingSpinner } from '@/components';
 import { lawMappingsApi } from '@/lib/lawMappingApi';
 import { getErrorMessage } from '@/lib/utils';
 import { LawMapping } from '@/types/lawMapping';
+import { useLocale } from '@/context/LocaleContext';
 
 export function LawMappingPage() {
+  const { t } = useLocale();
   const [mappings, setMappings] = useState<LawMapping[]>([]);
   const [search, setSearch] = useState('');
   const [semester, setSemester] = useState('');
@@ -28,8 +30,8 @@ export function LawMappingPage() {
         <div className="flex items-start gap-4">
           <div className="rounded-xl bg-white/15 p-3"><Scale className="h-8 w-8" aria-hidden="true" /></div>
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-100">Legal knowledge map</p>
-            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Law Mapping</h1>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary-100">{t('legalKnowledgeMap')}</p>
+            <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{t('lawMapping')}</h1>
             <p className="mt-3 max-w-3xl text-primary-50">Follow a legal provision from the Act to its principles, leading cases, syllabus topics, and examination practice.</p>
           </div>
         </div>
@@ -45,7 +47,7 @@ export function LawMappingPage() {
           <label className="relative block">
             <span className="sr-only">Search law mappings</span>
             <Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" aria-hidden="true" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search an Act, topic, case, or principle..." className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('searchLawMappingsPlaceholder')} className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </label>
           <label>
             <span className="sr-only">Filter by semester</span>

@@ -5,6 +5,7 @@ import { AnswerLanguage } from '../config/languages';
 
 export interface AuthenticatedUser {
   id: string;
+  _id?: string;
   name: string;
   email: string;
   role: UserRole;
@@ -14,6 +15,7 @@ export interface AuthenticatedUser {
   subscription?: { plan: string; status: string; validUntil?: Date };
   aibeAccess?: { status: string; validUntil?: Date };
   purchasedQuizIds?: string[];
+  profileComplete: boolean;
 }
 
 declare global {
@@ -63,7 +65,7 @@ export const authenticate: RequestHandler = async (
       return;
     }
 
-    const user = await User.findById(decoded.sub).select('_id name email role active university llbSemester examLanguage subscription aibeAccess purchasedQuizIds').lean();
+    const user = await User.findById(decoded.sub).select('_id name email role active university llbSemester examLanguage subscription aibeAccess purchasedQuizIds profileComplete mobileNumber').lean();
     if (!user || !user.active) {
       res.status(401).json({ error: 'User account is unavailable' });
       return;
@@ -80,6 +82,7 @@ export const authenticate: RequestHandler = async (
       subscription: user.subscription ? { plan: user.subscription.plan, status: user.subscription.status, validUntil: user.subscription.validUntil } : undefined,
       aibeAccess: user.aibeAccess ? { status: user.aibeAccess.status, validUntil: user.aibeAccess.validUntil } : undefined,
       purchasedQuizIds: (user.purchasedQuizIds || []).map((id) => String(id)),
+      profileComplete: Boolean(user.profileComplete || (user.mobileNumber && user.university && user.llbSemester)),
     };
     next();
   } catch (error) {

@@ -4,6 +4,7 @@ import { adminApi } from '@/lib/api';
 import { RoleDefinition } from '@/types';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 interface RegisteredUser {
   _id: string;
@@ -18,6 +19,7 @@ interface RegisteredUser {
 }
 
 export function AdminUsersPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [users, setUsers] = useState<RegisteredUser[]>([]);
   const [total, setTotal] = useState(0);
@@ -62,20 +64,20 @@ export function AdminUsersPage() {
   }, [user]);
 
   if (!user || user.role !== 'admin') {
-    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+    return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">{t('administratorAccessRequired')}</h1></div>;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Registered Users</h1>
+        <h1 className="text-3xl font-bold text-gray-900">{t('registeredUsers')}</h1>
         <p className="mt-2 text-gray-600">View accounts registered on the LLB Platform.</p>
       </div>
       {error && <ErrorMessage message={error} />}
       {loading ? <LoadingSpinner /> : (
         <section className="overflow-hidden rounded-lg bg-white shadow">
           <div className="flex items-center justify-between border-b px-4 py-4">
-            <h2 className="font-semibold text-gray-900">All users</h2>
+            <h2 className="font-semibold text-gray-900">{t('allUsers')}</h2>
             <span className="text-sm text-gray-500">{total} registered</span>
           </div>
           <div className="overflow-x-auto">

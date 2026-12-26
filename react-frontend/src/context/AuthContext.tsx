@@ -10,8 +10,9 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string, turnstileToken: string) => Promise<User>;
+  googleLogin: (credential: string) => Promise<User>;
   register: (payload: { name: string; email: string; mobileNumber: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) => Promise<{ message: string; requiresVerification?: boolean }>;
-  updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => Promise<User>;
+  updatePreferences: (payload: { university?: string; llbSemester?: number; mobileNumber?: string; examLanguage?: Locale }) => Promise<User>;
   refreshUser: () => Promise<User | null>;
   logout: () => Promise<void>;
 }
@@ -49,6 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     login: async (email, password, turnstileToken) => {
       const response = await authApi.login(email, password, turnstileToken);
+      const sessionUser = saveSession(response.data.user, response.data.token);
+      setUser(sessionUser);
+      if (sessionUser.examLanguage) setLocale(sessionUser.examLanguage);
+      return sessionUser;
+    },
+    googleLogin: async (credential) => {
+      const response = await authApi.googleLogin(credential);
       const sessionUser = saveSession(response.data.user, response.data.token);
       setUser(sessionUser);
       if (sessionUser.examLanguage) setLocale(sessionUser.examLanguage);

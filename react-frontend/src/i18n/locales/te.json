@@ -51,6 +51,7 @@
   "suggestPaper": "పత్రాన్ని సూచించండి",
   "showingPapers": "{total} లో {shown} పత్రాలు చూపుతోంది",
   "noPapersFound": "ప్రశ్నపత్రాలు కనుగొనబడలేదు",
+  "managedBy": "నిర్వహణ:", "features": "ఫీచర్లు", "howItWorks": "ఇది ఎలా పనిచేస్తుంది", "dashboard": "డాష్‌బోర్డ్", "studyMaterial": "అధ్యయన సామగ్రి", "studyArticles": "అధ్యయన వ్యాసాలు", "subjectsAndSyllabi": "విషయాలు మరియు పాఠ్యాంశాలు", "manage": "నిర్వహణ", "contactFeedback": "సంప్రదింపు / అభిప్రాయం", "settings": "సెట్టింగులు", "notifications": "నోటిఫికేషన్లు", "examSchedule": "పరీక్షల షెడ్యూల్", "aibeBarEnrollment": "AIBE మరియు బార్ నమోదు", "subscriptionRequired": "చందా అవసరం", "subscriptionMessage": "ఈ ఫీచర్‌ను యాక్సెస్ చేయడానికి క్రియాశీల చందా అవసరం.", "subscriptionUnlockMessage": "ప్రశ్నపత్రాలు, నిజమైన ప్రశ్నలు, సమాధానాలు, మాక్ పరీక్షలు మరియు ఫ్లాష్‌కార్డులను అన్‌లాక్ చేయడానికి చందా తీసుకోండి.", "viewPlans": "ప్లాన్‌లను చూడండి",
   "barEnrollment.badge": "AIBE & State Bar Guide",
   "barEnrollment.title": "AIBE & State Bar Council Enrollment",
   "barEnrollment.subtitle": "Complete guide to provisional State Bar enrollment, All India Bar Examination (AIBE) rules, registration steps, open-book Bare Act strategy, and downloadable checklists.",

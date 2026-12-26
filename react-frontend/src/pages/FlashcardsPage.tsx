@@ -4,8 +4,10 @@ import { flashcardsApi, studyApi } from '@/lib/api';
 import { Flashcard, FlashcardDeck, FlashcardSessionSummary } from '@/types';
 import { getErrorMessage } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
+import { useLocale } from '@/context/LocaleContext';
 
 export function FlashcardsPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const semesterLocked = user?.role === 'student';
   const [decks, setDecks] = useState<FlashcardDeck[]>([]);
@@ -88,12 +90,12 @@ export function FlashcardsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Flashcards</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{t('flashcards')}</h1>
           <p className="mt-2 text-gray-600">
             Study {filteredDecks.reduce((total, deck) => total + (availableCounts[deck._id] ?? deck.cardCount), 0)} unique cards in {filteredDecks.length} matching deck{filteredDecks.length === 1 ? '' : 's'}.
           </p>
         </div>
-        <button type="button" onClick={() => void loadDecks()} className="rounded border border-primary-700 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50">Refresh decks</button>
+        <button type="button" onClick={() => void loadDecks()} className="rounded border border-primary-700 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50">{t('refreshDecks')}</button>
       </div>
 
       {decks.length > 0 && (
@@ -105,7 +107,7 @@ export function FlashcardsPage() {
               onChange={(event) => setSemesterFilter(event.target.value)}
               className="mt-1 w-full rounded border bg-white px-3 py-2"
             >
-              {!semesterLocked && <option value="">All semesters</option>}
+              {!semesterLocked && <option value="">{t('allSemesters')}</option>}
               {semesterOptions.map((semester) => (
                 <option key={semester} value={semester}>Semester {semester}</option>
               ))}
@@ -119,7 +121,7 @@ export function FlashcardsPage() {
               onChange={(event) => setSubjectFilter(event.target.value)}
               className="mt-1 w-full rounded border bg-white px-3 py-2"
             >
-              <option value="">All subjects</option>
+              <option value="">{t('allSubjects')}</option>
               {subjectOptions.map((subject) => (
                 <option key={subject} value={subject}>{subject}</option>
               ))}
@@ -134,7 +136,7 @@ export function FlashcardsPage() {
               className="mt-1 w-full rounded border bg-white px-3 py-2"
               disabled={filteredDecks.length === 0}
             >
-              {filteredDecks.length === 0 && <option value="">No matching decks</option>}
+              {filteredDecks.length === 0 && <option value="">{t('noMatchingDecks')}</option>}
               {filteredDecks.map((deck) => {
                 const cardCount = availableCounts[deck._id] ?? deck.cardCount;
                 return <option key={deck._id} value={deck._id}>{deck.name} ({cardCount} unique cards)</option>;

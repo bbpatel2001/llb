@@ -170,8 +170,9 @@ function stripLeadingQuestionLabel(value: string): string {
   return text.replace(/^\s*(?:(?:question|q|પ્રશ્ન)\s*)?\d+(?:\s*\([A-Za-z0-9]+\))?\s*[.):\-]\s*/i, '').trim();
 }
 
-function questionTextForLocale(question: Pick<Question, 'questionText' | 'questionTextGu'>, locale: string): string {
-  const preferred = locale === 'gu' ? question.questionTextGu : question.questionText;
+function questionTextForLocale(question: Pick<Question, 'questionText' | 'questionTextGu' | 'questionTextTranslations'>, locale: string): string {
+  const translated = question.questionTextTranslations?.[locale];
+  const preferred = translated || (locale === 'gu' ? question.questionTextGu : question.questionText);
   const preferredText = preferred ? stripLeadingQuestionLabel(preferred) : '';
   if (preferredText) return preferredText;
   return stripLeadingQuestionLabel(question.questionText) || (locale === 'gu' ? 'પ્રશ્નનો લખાણ ઉપલબ્ધ નથી' : 'Question text unavailable');
@@ -321,6 +322,14 @@ export function QuestionDetailPage() {
       })
       .finally(() => setLoading(false));
   }, [locale, location.search, questionId, user?.role]);
+
+  useEffect(() => {
+    if (!questionId || !question?._id || String(question._id) !== questionId) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-answer-start="true"]')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [questionId, question?._id]);
 
   const prepareAnswer = async (kind: 'short' | 'long') => {
     if (!questionId) return;

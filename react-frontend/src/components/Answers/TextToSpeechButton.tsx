@@ -9,7 +9,7 @@ const voiceLanguages: Record<SpeechLanguage, string> = {
   en: 'en-IN', gu: 'gu-IN', mr: 'mr-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', or: 'or-IN', kn: 'kn-IN',
 };
 
-const MAX_CHUNK_LENGTH = 220;
+const MAX_CHUNK_LENGTH = 500;
 let featureCheck: Promise<{ enabled: boolean; requiresPayment: boolean; allowedRoles?: string[]; enforcementEnabled: boolean }> | null = null;
 
 function canUseTextToSpeech(role: string | undefined, activeSubscription: boolean | undefined, feature: { enabled: boolean; requiresPayment: boolean; allowedRoles?: string[] } | undefined, privileged: boolean | undefined, enforcementEnabled: boolean | undefined) {
@@ -22,13 +22,13 @@ function canUseTextToSpeech(role: string | undefined, activeSubscription: boolea
 }
 
 function splitText(text: string): string[] {
-  const sentences = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?।॥])\s+/);
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
   const chunks: string[] = [];
   let current = '';
-  sentences.forEach((sentence) => {
-    if (!sentence) return;
-    if ((current + ' ' + sentence).trim().length <= MAX_CHUNK_LENGTH) current = `${current} ${sentence}`.trim();
-    else { if (current) chunks.push(current); current = sentence; }
+  words.forEach((word) => {
+    if (!word) return;
+    if ((current + ' ' + word).trim().length <= MAX_CHUNK_LENGTH) current = `${current} ${word}`.trim();
+    else { if (current) chunks.push(current); current = word; }
   });
   if (current) chunks.push(current);
   return chunks.length ? chunks : [text.trim()];
@@ -44,6 +44,7 @@ export function TextToSpeechButton({ text, language = 'en' }: TextToSpeechButton
   const [speed, setSpeed] = useState(0.92);
   const chunksRef = useRef<string[]>([]);
   const chunkIndexRef = useRef(0);
+  const speechRunRef = useRef(0);
   const speedRef = useRef(0.92);
 
   useEffect(() => {
@@ -78,15 +79,22 @@ export function TextToSpeechButton({ text, language = 'en' }: TextToSpeechButton
     setPaused(false);
   };
 
-  const speakNext = () => {
-    const chunk = chunksRef.current[chunkIndexRef.current];
-    if (!chunk) { stop(); return; }
-    const utterance = new SpeechSynthesisUtterance(chunk);
-    utterance.lang = voiceLanguages[language as SpeechLanguage] || 'en-IN';
-    utterance.rate = speedRef.current;
-    utterance.onend = () => { chunkIndexRef.current += 1; speakNext(); };
-    utterance.onerror = () => stop();
-    window.speechSynthesis.speak(utterance);
+  const queueSpeech = () => {
+    const run = ++speechRunRef.current;
+    chunksRef.current.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = voiceLanguages[language as SpeechLanguage] || 'en-IN';
+      utterance.rate = speedRef.current;
+      utterance.onend = () => {
+        if (run !== speechRunRef.current) return;
+        chunkIndexRef.current = index + 1;
+        if (index === chunksRef.current.length - 1) stop();
+      };
+      utterance.onerror = () => { if (run === speechRunRef.current) stop(); };
+      // Queue every chunk up front so the browser does not pause while the
+      // next utterance is created after a sentence or line ending.
+      window.speechSynthesis.speak(utterance);
+    });
   };
 
   const play = () => {
@@ -95,7 +103,7 @@ export function TextToSpeechButton({ text, language = 'en' }: TextToSpeechButton
     chunksRef.current = splitText(text);
     chunkIndexRef.current = 0;
     setSpeaking(true);
-    speakNext();
+    queueSpeech();
   };
 
   const toggle = () => {
@@ -108,7 +116,7 @@ export function TextToSpeechButton({ text, language = 'en' }: TextToSpeechButton
     <div className="flex flex-wrap items-center justify-end gap-1" aria-label="Audio controls">
       <label className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-500" htmlFor="speech-speed">
         <span>Speed</span>
-        <input id="speech-speed" type="range" min="0.75" max="1.5" step="0.05" value={speed} onChange={(event) => { const nextSpeed = Number(event.target.value); setSpeed(nextSpeed); speedRef.current = nextSpeed; }} className="h-1.5 w-20 cursor-pointer accent-primary-600" aria-label="Speech speed" />
+        <input id="speech-speed" type="range" min="0.75" max="1.5" step="0.05" value={speed} onChange={(event) => { const nextSpeed = Number(event.target.value); setSpeed(nextSpeed); speedRef.current = nextSpeed; if (speaking && !paused) play(); }} className="h-1.5 w-20 cursor-pointer accent-primary-600" aria-label="Speech speed" />
         <span className="w-9 text-right font-bold text-primary-700">{speed.toFixed(2)}×</span>
       </label>
       <button type="button" onClick={toggle} className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100" aria-label={speaking && !paused ? 'Pause audio' : paused ? 'Resume audio' : 'Read aloud'}>

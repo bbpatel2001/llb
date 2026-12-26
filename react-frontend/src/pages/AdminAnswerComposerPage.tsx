@@ -4,6 +4,7 @@ import { adminApi } from '@/lib/api';
 import { ErrorMessage } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
 import { Locale } from '@/i18n';
+import { useLocale } from '@/context/LocaleContext';
 
 type BlockType = 'heading' | 'paragraph' | 'bold' | 'line' | 'table';
 type Block = { type: BlockType; text?: string; rows?: string[][] };
@@ -13,6 +14,7 @@ const newBlock = (type: BlockType): Block => type === 'table'
   : { type, text: '' };
 
 export function AdminAnswerComposerPage() {
+  const { t } = useLocale();
   const { user } = useAuth();
   const [questionNumber, setQuestionNumber] = useState('');
   const [questionText, setQuestionText] = useState('');
@@ -41,7 +43,7 @@ export function AdminAnswerComposerPage() {
     finally { setSaving(false); }
   };
 
-  if (!user || user.role !== 'admin') return <div className="rounded-xl bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
+  if (!user || user.role !== 'admin') return <div className="rounded-xl bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">{t('administratorAccessRequired')}</h1></div>;
 
   return <div className="mx-auto max-w-6xl space-y-6">
     <div><h1 className="text-3xl font-bold text-gray-900">Create Multilingual Answer</h1><p className="mt-2 text-gray-600">Add one exam question and build its answer with simple, reusable document blocks.</p></div>

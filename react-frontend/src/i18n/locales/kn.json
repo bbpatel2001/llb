@@ -51,6 +51,7 @@
   "suggestPaper": "ಪತ್ರಿಕೆ ಸೂಚಿಸಿ",
   "showingPapers": "{total} ರಲ್ಲಿ {shown} ಪತ್ರಿಕೆಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ",
   "noPapersFound": "ಯಾವುದೇ ಪ್ರಶ್ನೆಪತ್ರಿಕೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+  "managedBy": "ನಿರ್ವಹಣೆ:", "features": "ವೈಶಿಷ್ಟ್ಯಗಳು", "howItWorks": "ಇದು ಹೇಗೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ", "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್", "studyMaterial": "ಅಧ್ಯಯನ ಸಾಮಗ್ರಿ", "studyArticles": "ಅಧ್ಯಯನ ಲೇಖನಗಳು", "subjectsAndSyllabi": "ವಿಷಯಗಳು ಮತ್ತು ಪಠ್ಯಕ್ರಮಗಳು", "manage": "ನಿರ್ವಹಣೆ", "contactFeedback": "ಸಂಪರ್ಕ / ಪ್ರತಿಕ್ರಿಯೆ", "settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು", "notifications": "ಅಧಿಸೂಚನೆಗಳು", "examSchedule": "ಪರೀಕ್ಷಾ ವೇಳಾಪಟ್ಟಿ", "aibeBarEnrollment": "AIBE ಮತ್ತು ಬಾರ್ ನೋಂದಣಿ", "subscriptionRequired": "ಚಂದಾದಾರಿಕೆ ಅಗತ್ಯವಿದೆ", "subscriptionMessage": "ಈ ವೈಶಿಷ್ಟ್ಯವನ್ನು ಪ್ರವೇಶಿಸಲು ಸಕ್ರಿಯ ಚಂದಾದಾರಿಕೆ ಅಗತ್ಯವಿದೆ.", "subscriptionUnlockMessage": "ಪ್ರಶ್ನೆಪತ್ರಿಕೆಗಳು, ನೈಜ ಪ್ರಶ್ನೆಗಳು, ಉತ್ತರಗಳು, ಮಾಕ್ ಟೆಸ್ಟ್‌ಗಳು ಮತ್ತು ಫ್ಲ್ಯಾಶ್‌ಕಾರ್ಡ್‌ಗಳನ್ನು ಅನ್ಲಾಕ್ ಮಾಡಲು ಚಂದಾದಾರರಾಗಿ.", "viewPlans": "ಪ್ಲಾನ್‌ಗಳನ್ನು ನೋಡಿ",
   "barEnrollment.badge": "AIBE & State Bar Guide",
   "barEnrollment.title": "AIBE & State Bar Council Enrollment",
   "barEnrollment.subtitle": "Complete guide to provisional State Bar enrollment, All India Bar Examination (AIBE) rules, registration steps, open-book Bare Act strategy, and downloadable checklists.",

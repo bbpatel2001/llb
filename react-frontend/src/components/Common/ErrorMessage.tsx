@@ -11,7 +11,7 @@ export function ErrorMessage({ message, onRetry }: ErrorMessageProps) {
   const { t } = useLocale();
   const paymentRequired = /subscription|paid feature|payment required/i.test(message);
   if (paymentRequired) {
-    return <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center"><LockKeyhole className="mx-auto mb-3 h-8 w-8 text-amber-600" /><p className="font-medium text-amber-900">{message}</p><p className="mt-2 text-sm text-amber-800">Subscribe to unlock question papers, real questions, answers, mock tests, and flashcards.</p><Link to="/pricing" className="mt-4 inline-flex rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800">View plans</Link></div>;
+    return <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center"><LockKeyhole className="mx-auto mb-3 h-8 w-8 text-amber-600" /><p className="font-medium text-amber-900">{message}</p><p className="mt-2 text-sm text-amber-800">{t('subscriptionUnlockMessage')}</p><Link to="/pricing" className="mt-4 inline-flex rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800">{t('viewPlans')}</Link></div>;
   }
   return (
     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">

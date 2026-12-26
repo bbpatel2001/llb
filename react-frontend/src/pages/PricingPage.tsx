@@ -7,8 +7,10 @@ import { paymentsApi } from '@/lib/api';
 import { loadRazorpayCheckout } from '@/lib/razorpay';
 import { formatDateTime, getErrorMessage } from '@/lib/utils';
 import { AibeAccessPlan, PaymentOrderRecord, PaymentPlan } from '@/types';
+import { useLocale } from '@/context/LocaleContext';
 
 export function PricingPage() {
+  const { t } = useLocale();
   const { user, refreshUser } = useAuth();
   const privileged = user?.role === 'admin' || user?.role === 'instructor';
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
@@ -146,14 +148,14 @@ export function PricingPage() {
             <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary-200">
               <Sparkles className="h-4 w-4" /> Plans & Billing (INR)
             </p>
-            <h1 className="mt-2 text-3xl font-bold">Unlock Full LLB Exam Prep</h1>
+            <h1 className="mt-2 text-3xl font-bold">{t('unlockExamPrep')}</h1>
             <p className="mt-2 max-w-2xl text-sm text-primary-100">
               Pay securely in ₹ INR via UPI, Cards, or Netbanking powered by Razorpay.
             </p>
           </div>
           {user && (
             <div className="rounded-xl bg-white/10 px-4 py-3 text-sm">
-              <p className="text-xs uppercase tracking-wide text-primary-200">Current Plan</p>
+              <p className="text-xs uppercase tracking-wide text-primary-200">{t('currentPlan')}</p>
               <p className="mt-1 font-semibold capitalize">
                 {privileged ? `${user.role === 'admin' ? 'Administrator' : 'Instructor'} Access` : activeSub ? `${user.subscription?.plan} (Active)` : 'Free Plan'}
               </p>
@@ -234,7 +236,7 @@ export function PricingPage() {
                     />
                     <span>
                       <span className="block font-semibold">Add AIBE Practice Access (+₹{aibePlan.priceInr})</span>
-                      <span className="mt-0.5 block text-xs text-blue-800">One-time add-on for the same package period.</span>
+                      <span className="mt-0.5 block text-xs text-blue-800">{t('oneTimeAddon')}</span>
                     </span>
                   </label>
                 )}
@@ -273,13 +275,13 @@ export function PricingPage() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xl font-bold text-slate-900">{aibePlan.name}</h2>
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Standalone</span>
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">{t('standalone')}</span>
               </div>
               <p className="mt-2 text-sm text-slate-600">{aibePlan.description}</p>
               <p className="mt-5 text-3xl font-extrabold text-slate-950">₹{aibePlan.priceInr}<span className="text-sm font-normal text-slate-500"> / {aibePlan.durationDays} days</span></p>
               <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>AIBE mock tests and subject-wise practice</span></li>
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>Instant explanations and question bank access</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>{t('aibePractice')}</span></li>
+                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>{t('instantExplanations')}</span></li>
               </ul>
             </div>
             <div className="mt-6">
@@ -288,7 +290,7 @@ export function PricingPage() {
                   <CreditCard className="h-4 w-4" />{busyPlanId === 'aibe' ? 'Opening Checkout…' : 'Buy AIBE for ₹400'}
                 </button>
               ) : (
-                <Link to="/login" state={{ from: '/pricing' }} className="inline-flex w-full items-center justify-center rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Sign in to Buy</Link>
+                <Link to="/login" state={{ from: '/pricing' }} className="inline-flex w-full items-center justify-center rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">{t('signInToBuy')}</Link>
               )}
             </div>
           </article>

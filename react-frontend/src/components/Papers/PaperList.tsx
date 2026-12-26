@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Paper } from '@/types';
 import { PaperCard } from './PaperCard';
 import { EmptyState } from '../Common';
+import { useLocale } from '@/context/LocaleContext';
 
 interface PaperListProps {
   papers: Paper[];
 }
 
 export function PaperList({ papers }: PaperListProps) {
+  const { t } = useLocale();
   const papersBySemester = papers.reduce<Record<number, Paper[]>>((groups, paper) => {
     if (!groups[paper.semester]) groups[paper.semester] = [];
     groups[paper.semester].push(paper);
@@ -17,7 +19,7 @@ export function PaperList({ papers }: PaperListProps) {
   const semesters = Object.entries(papersBySemester).sort(([first], [second]) => Number(first) - Number(second));
   const [expandedSemesters, setExpandedSemesters] = useState<Set<string>>(() => new Set(semesters.map(([semester]) => semester)));
 
-  if (papers.length === 0) return <EmptyState message="No question papers found" />;
+  if (papers.length === 0) return <EmptyState message={t('noPapersFound')} />;
 
   const toggleSemester = (semester: string) => {
     setExpandedSemesters((current) => {

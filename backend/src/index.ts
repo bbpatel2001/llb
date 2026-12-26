@@ -24,6 +24,7 @@ import contactRoutes from "./routes/contact";
 import featureRoutes from "./routes/features";
 import paymentRoutes from "./routes/payments";
 import barEnrollmentRoutes from "./routes/barEnrollment";
+import legalFeedsRoutes from "./routes/legalFeeds";
 import { requestContext, rateLimit, sendServerError, validatePaginationQuery } from "./middleware/security";
 import { authenticate, demoQuestionScope, isDemoUser, isPrivileged, requirePaidFeature, scopedSemester } from "./middleware/auth";
 import { SEMESTER1_SUBJECTS } from "./utils/semester1Subjects";
@@ -81,9 +82,10 @@ app.use(express.urlencoded({ limit: "256kb", extended: false, parameterLimit: 10
 // ROUTES - Authentication
 // ============================================================================
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60_000, max: 30, name: 'auth', key: (req) => `${req.ip}:${String(req.body?.email || '').toLowerCase().slice(0, 120)}` }), authRoutes);
+app.use("/api/admin/legal-feeds", legalFeedsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/study", studyRoutes);
-app.use("/api/syllabi", authenticate, syllabusRoutes);
+app.use("/api/syllabi", syllabusRoutes);
 app.use("/api/law-mappings", lawMappingRoutes);
 app.use("/api/articles", articleRoutes);
 app.use("/api/blogs", blogRoutes);
@@ -138,14 +140,17 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
   try {
     const { semester, subject, university, skip = 0, limit = 20 } = req.query;
     
-    const query: any = { fileName: { $not: /^semester1-syllabus-working-blueprint/i } };
-    query.semester = scopedSemester(req, semester);
+    const query: any = {};
+    const scoped = scopedSemester(req, semester);
+    if (scoped !== undefined) query.semester = scoped;
     if (subject) query.subject = subject as string;
     if (university) {
       const value = String(university).trim();
       query.university = { $regex: `^${escapeRegex(value === 'Gujarat University' ? 'GU' : value)}$`, $options: 'i' };
     }
-    if (isDemoUser(req.user)) query._id = { $in: await Question.distinct('paperId', demoQuestionScope(req.user)) };
+    // Keep the paper catalogue visible to demo users. Access checks still apply
+    // when they open a paper's questions; hiding the catalogue made /papers
+    // appear empty when imported papers were not linked to demo-scoped questions.
 
     const papers = await Paper.find(query)
       .skip(parseInt(skip as string))
@@ -232,7 +237,10 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
       query.semester = userSemester;
     }
     if (subject) query.subject = { $regex: `^${escapeRegex(subject as string)}$`, $options: "i" };
-    if (university) {
+    // Demo access is intentionally scoped to the complete IMP-Dec-26
+    // collection. Do not narrow it again using the demo account profile's
+    // university, because those questions can span source universities.
+    if (university && !isDemoUser(req.user)) {
       const universityValue = String(university).trim();
       query.$or = [
         { 'source.university': { $regex: `^${escapeRegex(universityValue)}$`, $options: 'i' } },
