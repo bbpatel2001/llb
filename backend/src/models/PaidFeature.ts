@@ -1,11 +1,22 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
+export const FEATURE_ACCESS_MODES = ['denied', 'free', 'paid', 'preview'] as const;
+export type FeatureAccessMode = typeof FEATURE_ACCESS_MODES[number];
+
+export interface IPaidFeatureAccessRule {
+  role: string;
+  access: FeatureAccessMode;
+}
+
 export interface IPaidFeature extends Document {
   key: string;
   name: string;
   description: string;
   enabled: boolean;
+  accessRules: IPaidFeatureAccessRule[];
+  /** @deprecated retained only for migration compatibility */
   requiresPayment: boolean;
+  /** @deprecated retained only for migration compatibility */
   allowedRoles: string[];
   sortOrder: number;
   createdAt: Date;
@@ -18,6 +29,10 @@ const PaidFeatureSchema = new Schema<IPaidFeature>(
     name: { type: String, required: true, trim: true, maxlength: 120 },
     description: { type: String, default: '', trim: true, maxlength: 500 },
     enabled: { type: Boolean, default: true },
+    accessRules: [{
+      role: { type: String, required: true, trim: true, lowercase: true },
+      access: { type: String, enum: FEATURE_ACCESS_MODES, required: true },
+    }],
     requiresPayment: { type: Boolean, default: true },
     allowedRoles: { type: [String], default: ['admin', 'instructor', 'student'] },
     sortOrder: { type: Number, default: 0 },

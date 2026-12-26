@@ -15,8 +15,9 @@ import { CaseLaw } from '../models/CaseLaw';
 import { User } from '../models/User';
 import { PaidFeature } from '../models/PaidFeature';
 import { WatermarkSetting } from '../models/WatermarkSetting';
-import { DEFAULT_PAID_FEATURES, roleHasPermission } from '../services/featureAccessService';
+import { roleHasPermission } from '../services/featureAccessService';
 import { ROLE_PERMISSIONS, Role } from '../models/Role';
+import { FEATURE_ACCESS_MODES, FeatureAccessMode } from '../models/PaidFeature';
 import { ensureDefaultRoles } from '../services/featureAccessService';
 import { ContentGenerationService } from '../services/contentGenerationService';
 import { auditPrivilegedMutation } from '../middleware/security';
@@ -89,19 +90,22 @@ router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any
 });
 
 router.get('/paid-features', async (_req: Request, res: Response): Promise<any> => {
-  const saved = await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean();
-  const byKey = new Map(saved.map((feature) => [feature.key, feature]));
-  const features = DEFAULT_PAID_FEATURES.map((feature) => byKey.get(feature.key) || feature);
-  saved.filter((feature) => !DEFAULT_PAID_FEATURES.some((defaultFeature) => defaultFeature.key === feature.key)).forEach((feature) => features.push(feature));
-  return res.json({ features });
+  return res.json({ features: await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean() });
 });
+
+function normalizeAccessRules(value: unknown): Array<{ role: string; access: FeatureAccessMode }> {
+  if (!Array.isArray(value)) return [];
+  return value.map((rule) => ({ role: String((rule as Record<string, unknown>)?.role || '').trim().toLowerCase(), access: String((rule as Record<string, unknown>)?.access || 'denied') as FeatureAccessMode }))
+    .filter((rule) => /^[a-z0-9][a-z0-9_-]{1,79}$/.test(rule.role) && FEATURE_ACCESS_MODES.includes(rule.access));
+}
 
 router.post('/paid-features', async (req: Request, res: Response): Promise<any> => {
   const key = String(req.body.key || '').trim().toLowerCase();
   const name = String(req.body.name || '').trim();
   if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(key) || name.length < 2 || name.length > 120) return res.status(400).json({ error: 'key and name are required; key may contain lowercase letters, numbers, hyphens, and underscores' });
-  const allowedRoles = Array.isArray(req.body.allowedRoles) ? req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean) : ['admin', 'instructor', 'student'];
-  const feature = await PaidFeature.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), enabled: req.body.enabled !== false, requiresPayment: req.body.requiresPayment !== false, allowedRoles, sortOrder: Number.isFinite(Number(req.body.sortOrder)) ? Number(req.body.sortOrder) : 0 });
+  const accessRules = normalizeAccessRules(req.body.accessRules);
+  if (!accessRules.length) return res.status(400).json({ error: 'At least one role access rule is required' });
+  const feature = await PaidFeature.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), enabled: req.body.enabled !== false, accessRules, requiresPayment: false, allowedRoles: accessRules.filter((rule) => rule.access !== 'denied').map((rule) => rule.role), sortOrder: Number.isFinite(Number(req.body.sortOrder)) ? Number(req.body.sortOrder) : 0 });
   return res.status(201).json({ feature });
 });
 
@@ -114,8 +118,13 @@ router.patch('/paid-features/:featureId', async (req: Request, res: Response): P
   if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
   if (req.body.description !== undefined) updates.description = String(req.body.description).trim().slice(0, 500);
   if (typeof req.body.enabled === 'boolean') updates.enabled = req.body.enabled;
-  if (typeof req.body.requiresPayment === 'boolean') updates.requiresPayment = req.body.requiresPayment;
-  if (Array.isArray(req.body.allowedRoles)) updates.allowedRoles = req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean);
+  if (req.body.accessRules !== undefined) {
+    const accessRules = normalizeAccessRules(req.body.accessRules);
+    if (!accessRules.length) return res.status(400).json({ error: 'At least one role access rule is required' });
+    updates.accessRules = accessRules;
+    updates.allowedRoles = accessRules.filter((rule) => rule.access !== 'denied').map((rule) => rule.role);
+    updates.requiresPayment = false;
+  }
   if (req.body.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))) updates.sortOrder = Number(req.body.sortOrder);
   const isId = mongoose.isValidObjectId(req.params.featureId);
   const filter = isId ? { _id: req.params.featureId } : { key: req.params.featureId.toLowerCase() };

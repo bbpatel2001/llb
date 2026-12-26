@@ -61,6 +61,7 @@ export function QuestionsPage() {
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page') || 1)));
   const [total, setTotal] = useState(0);
+  const [isPreview, setIsPreview] = useState(false);
   const [view, setView] = useState<'all' | 'repeated' | 'probable'>(() => {
     const value = searchParams.get('view');
     return value === 'repeated' || value === 'probable' ? value : 'all';
@@ -81,9 +82,10 @@ export function QuestionsPage() {
         if (view !== 'all') {
           const response = await questionsApi.getRepeated({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, limit: 100 });
           setRepeatedQuestions(response.data.groups || []);
+          setIsPreview(false);
         } else {
           const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, label: label || undefined, search: search || undefined, university: user?.university || undefined, skip: (page - 1) * limit, limit });
-          setQuestions(response.data.questions || []); setTotal(response.data.total || 0);
+          setQuestions(response.data.questions || []); setTotal(response.data.total || 0); setIsPreview(Boolean(response.data.preview));
         }
       } catch (err) { setError(getErrorMessage(err)); }
       finally { setLoading(false); }
@@ -91,13 +93,8 @@ export function QuestionsPage() {
     load();
   }, [selectedSemesters, subject, type, label, search, page, user?.university, view]);
 
-  const isStudentWithoutSub = user?.role === 'student' && !(
-    user.subscription?.status === 'active'
-    && Boolean(user.subscription.validUntil)
-    && new Date(user.subscription.validUntil as string) > new Date()
-  );
-  const visibleQuestions = isStudentWithoutSub ? questions.slice(0, 1) : questions;
-  const visibleRepeatedQuestions = isStudentWithoutSub ? repeatedQuestions.slice(0, 1) : repeatedQuestions;
+  const visibleQuestions = isPreview ? questions.slice(0, 1) : questions;
+  const visibleRepeatedQuestions = isPreview ? repeatedQuestions.slice(0, 1) : repeatedQuestions;
   const [showSubscriptionAlert, setShowSubscriptionAlert] = useState(false);
 
   const reset = () => { setSelectedSemesters(semesterLocked && user?.llbSemester ? [user.llbSemester] : []); setSubject(''); setType(''); setLabel(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
@@ -160,7 +157,7 @@ export function QuestionsPage() {
       </> : <>
         <div className="flex items-center justify-between"><p className="text-gray-600">{isGujarati ? `${total} માંથી ${visibleQuestions.length} ${visibleQuestions.length === 1 ? 'પ્રશ્ન' : 'પ્રશ્નો'} દર્શાવેલ છે` : `Showing ${visibleQuestions.length} of ${total} question(s)`}</p><span className="text-sm text-gray-500">{isGujarati ? `પૃષ્ઠ ${page} / ${pages}` : `Page ${page} of ${pages}`}</span></div>
         <QuestionList questions={visibleQuestions} />
-        {isStudentWithoutSub && total > 1 && (
+        {isPreview && total > 1 && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-center shadow-sm">
             <h2 className="text-lg font-bold text-amber-950">Subscription required for the next question</h2>
             <p className="mt-2 text-sm text-amber-900">Your free preview shows 1 question and its answer. Subscribe to unlock the full question bank.</p>
@@ -171,7 +168,7 @@ export function QuestionsPage() {
             {showSubscriptionAlert && <p className="mt-3 text-sm font-medium text-amber-950">Please subscribe to view the next question.</p>}
           </div>
         )}
-        {!isStudentWithoutSub && pages > 1 && <div className="flex justify-center gap-3"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'પાછલું' : 'Previous'}</button><button type="button" disabled={page === pages} onClick={() => setPage(page + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'આગળ' : 'Next'}</button></div>}
+        {!isPreview && pages > 1 && <div className="flex justify-center gap-3"><button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'પાછલું' : 'Previous'}</button><button type="button" disabled={page === pages} onClick={() => setPage(page + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{isGujarati ? 'આગળ' : 'Next'}</button></div>}
       </>}
     </div>
   );

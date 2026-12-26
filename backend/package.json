@@ -42,6 +42,7 @@
     "normalize:related-question-groups": "tsx src/scripts/normalizeRelatedQuestionGroups.ts",
     "backfill:answers": "tsx src/scripts/backfillAnswersCoverage.ts",
     "translate:answer": "tsx src/scripts/translateAnswer.ts"
+    ,"rbac:migrate:feature-access": "tsx src/scripts/migrateFeatureAccessToRoleRules.ts"
   },
   "keywords": [
     "llb",
