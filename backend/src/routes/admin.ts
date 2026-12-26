@@ -15,8 +15,9 @@ import { CaseLaw } from '../models/CaseLaw';
 import { User } from '../models/User';
 import { PaidFeature } from '../models/PaidFeature';
 import { WatermarkSetting } from '../models/WatermarkSetting';
-import { DEFAULT_PAID_FEATURES, roleHasPermission } from '../services/featureAccessService';
+import { roleHasPermission } from '../services/featureAccessService';
 import { ROLE_PERMISSIONS, Role } from '../models/Role';
+import { FEATURE_ACCESS_MODES, FeatureAccessMode } from '../models/PaidFeature';
 import { ensureDefaultRoles } from '../services/featureAccessService';
 import { ContentGenerationService } from '../services/contentGenerationService';
 import { auditPrivilegedMutation } from '../middleware/security';
@@ -67,6 +68,44 @@ router.post('/roles', async (req: Request, res: Response): Promise<any> => {
   return res.status(201).json({ role });
 });
 
+router.post('/users/:userId/invalidate-sessions', async (req: Request, res: Response): Promise<any> => {
+  try {
+    if (req.user?.id === req.params.userId) {
+      return res.status(400).json({ error: 'You cannot invalidate your own session' });
+    }
+    
+    const user = await User.findById(req.params.userId).select('_id email role').lean();
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    
+    // Add invalidation token to force re-authentication
+    const invalidationToken = createHash('sha256').update(`${user._id}:${Date.now()}`).digest('hex');
+    await User.updateOne(
+      { _id: req.params.userId },
+      { $set: { sessionInvalidatedAt: new Date(), _invalidationToken: invalidationToken } }
+    );
+    
+    // Create audit log
+    await AuditLog.create({
+      action: 'user_sessions_invalidated',
+      resourceType: 'User',
+      resourceId: String(user._id),
+      details: { 
+        reason: req.body.reason || 'Role change',
+        invalidatedBy: req.user?.email
+      },
+      timestamp: new Date()
+    });
+    
+    return res.json({ 
+      success: true, 
+      message: `All sessions for ${user.email} have been invalidated. They will need to log in again.`,
+      invalidationToken 
+    });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
 router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
   const updates: Record<string, unknown> = {};
   if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
@@ -75,33 +114,99 @@ router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any>
   if (typeof req.body.active === 'boolean') updates.active = req.body.active;
   const role = await Role.findByIdAndUpdate(req.params.roleId, { $set: updates }, { new: true, runValidators: true }).lean();
   if (!role) return res.status(404).json({ error: 'Role not found' });
+  
+  // Audit the role update
+  await AuditLog.create({
+    action: 'role_updated',
+    resourceType: 'Role',
+    resourceId: String(role._id),
+    details: { roleKey: role.key, changes: updates, updatedBy: req.user?.email },
+    timestamp: new Date()
+  });
+  
   return res.json({ role });
 });
 
-router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+// Check deletion impact without deleting
+router.get('/roles/:roleId/impact', async (req: Request, res: Response): Promise<any> => {
   const role = await Role.findById(req.params.roleId).select('key system').lean();
   if (!role) return res.status(404).json({ error: 'Role not found' });
   if (role.system) return res.status(400).json({ error: 'System roles cannot be deleted' });
-  const assigned = await User.countDocuments({ role: role.key });
-  if (assigned) return res.status(400).json({ error: `Role is assigned to ${assigned} user(s). Reassign them before deleting it.` });
-  await Role.deleteOne({ _id: role._id });
-  return res.json({ success: true });
+  
+  const assignedUsers = await User.find({ role: role.key }).select('_id email name').lean();
+  const affectedSessions = assignedUsers.length; // In production, track active sessions per user
+  
+  return res.json({
+    success: true,
+    canDelete: assignedUsers.length === 0,
+    impact: {
+      assignedUsers: assignedUsers.length,
+      affectedSessions,
+      users: assignedUsers.map(u => ({ id: String(u._id), email: u.email, name: u.name }))
+    }
+  });
+});
+
+router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  
+  try {
+    const role = await Role.findById(req.params.roleId).select('key system').session(session);
+    if (!role) {
+      await session.abortTransaction();
+      return res.status(404).json({ error: 'Role not found' });
+    }
+    
+    if (role.system) {
+      await session.abortTransaction();
+      return res.status(400).json({ error: 'System roles cannot be deleted' });
+    }
+    
+    // Check assigned users within transaction
+    const assigned = await User.countDocuments({ role: role.key }).session(session);
+    if (assigned) {
+      await session.abortTransaction();
+      return res.status(400).json({ error: `Role is assigned to ${assigned} user(s). Reassign them before deleting it.` });
+    }
+    
+    // Delete role and audit log within same transaction
+    await Role.deleteOne({ _id: role._id }, { session });
+    await AuditLog.create([{
+      action: 'role_deleted',
+      resourceType: 'Role',
+      resourceId: String(role._id),
+      details: { roleKey: role.key, deletedBy: req.user?.email },
+      timestamp: new Date()
+    }], { session });
+    
+    await session.commitTransaction();
+    return res.json({ success: true, message: `Role '${role.key}' deleted` });
+  } catch (error) {
+    await session.abortTransaction();
+    return res.status(500).json({ error: (error as Error).message });
+  } finally {
+    await session.endSession();
+  }
 });
 
 router.get('/paid-features', async (_req: Request, res: Response): Promise<any> => {
-  const saved = await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean();
-  const byKey = new Map(saved.map((feature) => [feature.key, feature]));
-  const features = DEFAULT_PAID_FEATURES.map((feature) => byKey.get(feature.key) || feature);
-  saved.filter((feature) => !DEFAULT_PAID_FEATURES.some((defaultFeature) => defaultFeature.key === feature.key)).forEach((feature) => features.push(feature));
-  return res.json({ features });
+  return res.json({ features: await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean() });
 });
+
+function normalizeAccessRules(value: unknown): Array<{ role: string; access: FeatureAccessMode }> {
+  if (!Array.isArray(value)) return [];
+  return value.map((rule) => ({ role: String((rule as Record<string, unknown>)?.role || '').trim().toLowerCase(), access: String((rule as Record<string, unknown>)?.access || 'denied') as FeatureAccessMode }))
+    .filter((rule) => /^[a-z0-9][a-z0-9_-]{1,79}$/.test(rule.role) && FEATURE_ACCESS_MODES.includes(rule.access));
+}
 
 router.post('/paid-features', async (req: Request, res: Response): Promise<any> => {
   const key = String(req.body.key || '').trim().toLowerCase();
   const name = String(req.body.name || '').trim();
   if (!/^[a-z0-9][a-z0-9_-]{1,79}$/.test(key) || name.length < 2 || name.length > 120) return res.status(400).json({ error: 'key and name are required; key may contain lowercase letters, numbers, hyphens, and underscores' });
-  const allowedRoles = Array.isArray(req.body.allowedRoles) ? req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean) : ['admin', 'instructor', 'student'];
-  const feature = await PaidFeature.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), enabled: req.body.enabled !== false, requiresPayment: req.body.requiresPayment !== false, allowedRoles, sortOrder: Number.isFinite(Number(req.body.sortOrder)) ? Number(req.body.sortOrder) : 0 });
+  const accessRules = normalizeAccessRules(req.body.accessRules);
+  if (!accessRules.length) return res.status(400).json({ error: 'At least one role access rule is required' });
+  const feature = await PaidFeature.create({ key, name, description: String(req.body.description || '').trim().slice(0, 500), enabled: req.body.enabled !== false, accessRules, requiresPayment: false, allowedRoles: accessRules.filter((rule) => rule.access !== 'denied').map((rule) => rule.role), sortOrder: Number.isFinite(Number(req.body.sortOrder)) ? Number(req.body.sortOrder) : 0 });
   return res.status(201).json({ feature });
 });
 
@@ -114,8 +219,13 @@ router.patch('/paid-features/:featureId', async (req: Request, res: Response): P
   if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
   if (req.body.description !== undefined) updates.description = String(req.body.description).trim().slice(0, 500);
   if (typeof req.body.enabled === 'boolean') updates.enabled = req.body.enabled;
-  if (typeof req.body.requiresPayment === 'boolean') updates.requiresPayment = req.body.requiresPayment;
-  if (Array.isArray(req.body.allowedRoles)) updates.allowedRoles = req.body.allowedRoles.map((role: unknown) => String(role).trim().toLowerCase()).filter(Boolean);
+  if (req.body.accessRules !== undefined) {
+    const accessRules = normalizeAccessRules(req.body.accessRules);
+    if (!accessRules.length) return res.status(400).json({ error: 'At least one role access rule is required' });
+    updates.accessRules = accessRules;
+    updates.allowedRoles = accessRules.filter((rule) => rule.access !== 'denied').map((rule) => rule.role);
+    updates.requiresPayment = false;
+  }
   if (req.body.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))) updates.sortOrder = Number(req.body.sortOrder);
   const isId = mongoose.isValidObjectId(req.params.featureId);
   const filter = isId ? { _id: req.params.featureId } : { key: req.params.featureId.toLowerCase() };
@@ -444,7 +554,7 @@ router.get('/users', async (req: Request, res: Response) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 100)));
     const [users, total] = await Promise.all([
       User.find({})
-        .select('name email role active verified lastLoginAt createdAt subscription')
+        .select('name email role active verified lastLoginAt createdAt subscription aibeAccess')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -469,11 +579,49 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
       updates.role = selectedRole.key;
     }
     if (req.body.active !== undefined && typeof req.body.active === 'boolean') updates.active = req.body.active;
-    if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'Provide a valid role or active status' });
+    if (req.body.aibeAccess !== undefined) {
+      const aibeAccess = req.body.aibeAccess as { active?: unknown; durationDays?: unknown };
+      if (typeof aibeAccess?.active !== 'boolean') {
+        return res.status(400).json({ message: 'AIBE access active must be true or false' });
+      }
+      if (aibeAccess.active) {
+        const durationDays = Number(aibeAccess.durationDays ?? 365);
+        if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+          return res.status(400).json({ message: 'AIBE duration must be between 1 and 3650 days' });
+        }
+        const existing = await User.findById(req.params.userId).select('aibeAccess').lean();
+        if (!existing) return res.status(404).json({ message: 'User not found' });
+        const now = new Date();
+        const currentExpiry = existing.aibeAccess?.status === 'active' && existing.aibeAccess.validUntil && existing.aibeAccess.validUntil > now
+          ? existing.aibeAccess.validUntil
+          : now;
+        updates.aibeAccess = {
+          status: 'active',
+          validUntil: new Date(currentExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000),
+        };
+      } else {
+        updates.aibeAccess = { status: 'inactive' };
+      }
+    }
+    if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'Provide a valid role, active status, or AIBE access change' });
     const user = await User.findByIdAndUpdate(req.params.userId, { $set: updates }, { new: true, runValidators: true })
-      .select('name email role active verified lastLoginAt createdAt subscription')
+      .select('name email role active verified lastLoginAt createdAt subscription aibeAccess')
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
+    
+    // Create audit log for admin changes
+    await AuditLog.create({
+      action: 'user_updated',
+      resourceType: 'User',
+      resourceId: req.params.userId,
+      details: { 
+        changes: updates, 
+        changedBy: req.user?.email,
+        auditNote: req.body.auditNote || ''
+      },
+      timestamp: new Date()
+    });
+    
     return res.json({ user });
   } catch (error) {
     return res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to update user' });
@@ -483,8 +631,21 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
 router.delete('/users/:userId', async (req: Request, res: Response) => {
   try {
     if (req.user?.id === req.params.userId) return res.status(400).json({ message: 'You cannot delete your own administrator account' });
-    const deleted = await User.findByIdAndDelete(req.params.userId).select('_id').lean();
+    const deleted = await User.findByIdAndDelete(req.params.userId).select('_id email').lean();
     if (!deleted) return res.status(404).json({ message: 'User not found' });
+    
+    // Create audit log for user deletion
+    await AuditLog.create({
+      action: 'user_deleted',
+      resourceType: 'User',
+      resourceId: req.params.userId,
+      details: { 
+        deletedEmail: deleted.email,
+        deletedBy: req.user?.email
+      },
+      timestamp: new Date()
+    });
+    
     return res.json({ success: true });
   } catch (error) {
     return res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to delete user' });

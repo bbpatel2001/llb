@@ -14,6 +14,7 @@ cd c:\projects\LLB
 ```
 
 This generates answers for all questions using the built-in knowledge base and saves them to:
+
 ```
 backend/src/data/answers/
 ```
@@ -32,12 +33,14 @@ npm run generate:answers:local
 **File:** `backend/src/scripts/generateAnswersLocal.ts`
 
 **Features:**
+
 - No external API required
 - Instant generation
 - Comprehensive content for major topics
 - Adjusts answer length based on marks
 
 **Usage:**
+
 ```typescript
 import localGenerator from '../services/generateAnswersLocal';
 
@@ -59,10 +62,12 @@ console.log(answer.text);
 **File:** `backend/src/services/answerGenerationAIService.ts`
 
 **Requirements:**
+
 - OpenAI API key (`OPENAI_API_KEY` environment variable)
 - Node.js with axios
 
 **Usage:**
+
 ```typescript
 import aiService from '../services/answerGenerationAIService';
 
@@ -70,6 +75,7 @@ const answer = await aiService.generateAnswer(question);
 ```
 
 **Features:**
+
 - High-quality, human-like answers
 - Includes case references and acts
 - Generates MCQ explanations
@@ -80,12 +86,14 @@ const answer = await aiService.generateAnswer(question);
 **File:** `backend/src/scripts/generateAnswersForAllQuestions.ts`
 
 **For Database Import:**
+
 ```bash
 cd backend
 npx ts-node src/scripts/generateAnswersForAllQuestions.ts
 ```
 
 **Features:**
+
 - Processes all questions across all subjects
 - Saves directly to MongoDB
 - Rate limiting between requests
@@ -115,109 +123,70 @@ Each generated answer includes:
 ## Question Types and Answer Approaches
 
 ### LONG Type (20-25 marks)
+
 - Comprehensive explanation
 - Multiple sections with headings
 - Real-world examples
 - Case law references
-- Word count: 800-1200 words
+- Word count: 2300-2500 words
 
 ### DESCRIPTIVE Type (5-15 marks)
+
 - Detailed but focused
 - Key points highlighted
 - Structured format
-- Word count: 300-600 words
+- Word count: 100-1200 words
 
 ### SHORT Type (5 marks)
+
 - Concise explanation
 - Essential information only
 - Bullet points acceptable
-- Word count: 150-300 words
+- Word count: 400-600 words
 
 ### MCQ Type
+
 - Clear correct answer
 - Explanation for each option
 - Reference to relevant law
 - Why others are incorrect
 
-## Major Topics Covered
-
-### Constitutional Law
-- **Cripps Mission (1942)**
-  - WWII context
-  - Dominion Status proposal
-  - Why Congress rejected it
-  - Impact on independence
-
-- **Government of India Act, 1935**
-  - Federal structure
-  - Provincial autonomy
-  - Communal electorates
-  - Reserved subjects
-
-- **Indian Independence Act, 1947**
-  - Two dominions created
-  - Partition provisions
-  - Princely states accession
-  - Effective date: August 15, 1947
-
-- **Cabinet Mission (1946)**
-  - Three-tier structure
-  - Interim government
-  - Grouping system
-  - Why it failed
-
-- **Mountbatten Plan (1947)**
-  - Accelerated independence
-  - Partition principle
-  - Boundary commission
-  - Consequences
-
-- **Federal Court**
-  - Jurisdiction and structure
-  - Evolution to Supreme Court
-  - Important decisions
-
-- **Constitution of India**
-  - Drafting process
-  - Structure (395 articles)
-  - Preamble and objectives
-  - Key features
-
-- **Rajgopalachari Formula**
-  - Pakistan acceptance proposal
-  - Safeguards for minorities
-  - Federal union concept
-
-## Contract Law Topics
-
-Each contract law question includes:
-- Definitions
-- Essential elements
-- Legal principles
-- Case references
-- Statutory framework
-- Practical applications
-
-## Criminal Law Topics
-
-Coverage includes:
-- General principles
-- Specific offenses
-- Punishment provisions
-- Defenses
-- Procedural aspects
-- Case law
-
-## Torts Topics
-
-Answers cover:
-- Tort definitions
-- Elements of liability
-- Common torts
-- Damages and remedies
-- Case law precedents
-
 ## Database Integration
+
+### Connecting to the Local MongoDB Database
+
+For local development, this project uses the local MongoDB instance rather than the production Atlas database. Keep the local connection string in `backend/.env`:
+
+```env
+MONGODB_URI=mongodb://localhost:27017/llb
+```
+
+The backend loads this file automatically through `dotenv`. Do not put the production Atlas URI in the local `.env` file. Production uses its own environment variables.
+
+#### Start and verify MongoDB on Windows
+
+If MongoDB is installed as a Windows service, start it from PowerShell:
+
+```powershell
+Get-Service MongoDB
+Start-Service MongoDB
+```
+
+If it is already running, the `Start-Service` command is not needed. Verify the local database connection from the backend directory:
+
+```powershell
+cd C:\projects\LLB\backend
+npx ts-node -e "import mongoose from 'mongoose'; mongoose.connect('mongodb://localhost:27017/llb').then(async () => { console.log('MongoDB connected'); await mongoose.disconnect(); }).catch(error => { console.error(error.message); process.exit(1); });"
+```
+
+When running answer-generation scripts, execute them from `backend` so they use `backend/.env` and connect to the local `llb` database:
+
+```powershell
+cd C:\projects\LLB\backend
+npx ts-node src/scripts/<answer-script>.ts
+```
+
+The answer body is stored in R2. MongoDB stores the question/answer metadata, word count, review status, and R2 object reference.
 
 ### Importing Answers into MongoDB
 
@@ -241,16 +210,19 @@ db.answers.find({difficulty: "MEDIUM"}).count() // Medium difficulty
 ## API Endpoints for Viewing Answers
 
 ### Get Answer for a Question
+
 ```
 GET /api/answers/:questionId
 ```
 
 ### Get All Answers for a Subject
+
 ```
 GET /api/answers/subject/:subject
 ```
 
 ### Search Answers
+
 ```
 GET /api/answers/search?query=cripps&subject=constitutional
 ```
@@ -258,12 +230,14 @@ GET /api/answers/search?query=cripps&subject=constitutional
 ## Quality Assurance
 
 ### Quality Score System
+
 - 0-3: Needs improvement
 - 4-6: Average quality
 - 7-8: Good quality
 - 9-10: Excellent quality
 
 ### Verification Process
+
 1. Check answer completeness
 2. Verify case law citations
 3. Confirm statutory references
@@ -271,6 +245,7 @@ GET /api/answers/search?query=cripps&subject=constitutional
 5. Test in frontend
 
 ### Manual Verification
+
 ```bash
 # Check specific answer quality
 cd backend
@@ -309,19 +284,25 @@ private adjustAnswerToQuestionType(baseAnswer: string, question: Question): stri
 ## Troubleshooting
 
 ### Issue: API Rate Limiting
+
 **Solution:** Increase delay between API calls
+
 ```typescript
 await this.delay(3000); // Increase from 1000ms to 3000ms
 ```
 
 ### Issue: Insufficient Answers Generated
+
 **Solution:** Check error logs
+
 ```bash
 npm run generate:answers:local 2> error.log
 ```
 
 ### Issue: Database Connection Failed
+
 **Solution:** Verify MongoDB connection
+
 ```bash
 npm run test:db-connection
 ```
@@ -329,11 +310,13 @@ npm run test:db-connection
 ## Performance Metrics
 
 ### Current Performance
+
 - Average answer generation time: 2-3 seconds per question
 - Total questions: ~150 across all subjects
 - Estimated total time: 5-8 minutes for full batch
 
 ### Optimization Tips
+
 1. Use batch processing for better performance
 2. Cache answers for frequently accessed questions
 3. Pre-generate answers during off-peak hours
@@ -354,6 +337,7 @@ npm run test:db-connection
 ```
 
 ### Answer Components
+
 - AnswerText: Main answer content
 - KeyPoints: Bulleted key concepts
 - CaseReferences: Cited case laws
@@ -363,26 +347,27 @@ npm run test:db-connection
 ## Next Steps
 
 1. **Run Answer Generation**
+
    ```powershell
    .\generateAllAnswers.ps1
    ```
-
 2. **Verify Output**
+
    - Check `backend/src/data/answers/` directory
    - Review answer quality and completeness
-
 3. **Import to Database**
+
    ```bash
    cd backend
    npm run generate:answers:local
    ```
-
 4. **Test in Frontend**
+
    - Navigate to question detail page
    - Verify answer displays correctly
    - Check formatting and readability
-
 5. **Deploy**
+
    - Commit answers to repository
    - Deploy backend changes
    - Update frontend
@@ -390,11 +375,13 @@ npm run test:db-connection
 ## Support and Additional Resources
 
 ### Documentation
+
 - [Architecture Guide](./ARCHITECTURE.md)
 - [Backend Setup](./BACKEND_COMPLETION_GUIDE.md)
 - [Extraction Guide](./AI_EXTRACTION_GUIDE.md)
 
 ### Scripts Location
+
 ```
 backend/src/
 ├── services/
@@ -405,6 +392,7 @@ backend/src/
 ```
 
 ### Data Files
+
 ```
 extracted_questions/
 ├── sem1_constitutional.json

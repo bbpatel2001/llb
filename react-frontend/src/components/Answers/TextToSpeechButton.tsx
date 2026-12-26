@@ -10,15 +10,11 @@ const voiceLanguages: Record<SpeechLanguage, string> = {
 };
 
 const MAX_CHUNK_LENGTH = 500;
-let featureCheck: Promise<{ enabled: boolean; requiresPayment: boolean; allowedRoles?: string[]; enforcementEnabled: boolean }> | null = null;
+let featureCheck: Promise<{ enabled: boolean; accessRules?: Array<{ role: string; access: 'denied' | 'free' | 'paid' | 'preview' }> }> | null = null;
 
-function canUseTextToSpeech(role: string | undefined, activeSubscription: boolean | undefined, feature: { enabled: boolean; requiresPayment: boolean; allowedRoles?: string[] } | undefined, privileged: boolean | undefined, enforcementEnabled: boolean | undefined) {
-  if (privileged) return true;
+function canUseTextToSpeech(activeSubscription: boolean | undefined, feature: { enabled: boolean; access?: 'denied' | 'free' | 'paid' | 'preview' } | undefined) {
   if (!feature?.enabled) return false;
-  if (!enforcementEnabled) return true;
-  if (!feature.allowedRoles?.includes(role || '')) return false;
-  if (!feature.requiresPayment) return true;
-  return Boolean(activeSubscription);
+  return feature.access === 'free' || (feature.access === 'paid' && Boolean(activeSubscription));
 }
 
 function splitText(text: string): string[] {
@@ -52,17 +48,16 @@ export function TextToSpeechButton({ text, language = 'en' }: TextToSpeechButton
     if (!user || typeof window === 'undefined' || !('speechSynthesis' in window)) return () => { mounted = false; };
     if (!featureCheck) {
       featureCheck = featuresApi.getAll().then((response) => {
-        const data = response.data as { features?: Array<{ key: string; enabled: boolean; requiresPayment: boolean; allowedRoles?: string[] }>; enforcementEnabled?: boolean };
+        const data = response.data as { features?: Array<{ key: string; enabled: boolean; accessRules?: Array<{ role: string; access: 'denied' | 'free' | 'paid' | 'preview' }> }> };
         const feature = data.features?.find((item) => item.key === 'text-to-speech');
-        return { enabled: Boolean(feature?.enabled), requiresPayment: Boolean(feature?.requiresPayment), allowedRoles: feature?.allowedRoles, enforcementEnabled: Boolean(data.enforcementEnabled) };
-      }).catch(() => ({ enabled: false, requiresPayment: true, allowedRoles: [], enforcementEnabled: true }));
+        return { enabled: Boolean(feature?.enabled), accessRules: feature?.accessRules };
+      }).catch(() => ({ enabled: false, accessRules: [] }));
     }
     void featureCheck.then((feature) => {
-      const privileged = user.role === 'admin' || user.role === 'instructor';
       const activeSubscription = user.subscription?.status === 'active'
         && Boolean(user.subscription.validUntil)
         && new Date(user.subscription.validUntil as string) > new Date();
-      if (mounted) setVisible(canUseTextToSpeech(user.role, activeSubscription, feature, privileged, feature.enforcementEnabled));
+      if (mounted) setVisible(canUseTextToSpeech(activeSubscription, { enabled: feature.enabled, access: feature.accessRules?.find((rule) => rule.role === user.role)?.access }));
     });
     return () => { mounted = false; };
   }, [user]);

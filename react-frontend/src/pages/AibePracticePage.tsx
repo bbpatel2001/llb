@@ -440,7 +440,7 @@ export function AibePracticePage() {
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-center">
                 <p className="font-semibold text-amber-950">Subscription required for the next question</p>
                 <p className="mt-1 text-sm text-amber-900">
-                  Free preview includes 2 AIBE practice questions. Subscribe to unlock the full practice bank and mock tests.
+                Free preview includes 2 AIBE practice questions. Subscribe to unlock the full practice bank and mock tests.
                 </p>
                 <Link
                   to="/pricing"

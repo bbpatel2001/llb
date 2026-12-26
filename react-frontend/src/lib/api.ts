@@ -234,7 +234,7 @@ export const adminApi = {
   updateRole: (roleId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/roles/${roleId}`, payload),
   deleteRole: (roleId: string) => api.delete(`/api/admin/roles/${roleId}`),
   getUsers: (params: { skip?: number; limit?: number } = {}) => api.get('/api/admin/users', { params }),
-  updateUser: (userId: string, payload: { role?: string; active?: boolean }) => api.patch(`/api/admin/users/${userId}`, payload),
+  updateUser: (userId: string, payload: { role?: string; active?: boolean; aibeAccess?: { active: boolean; durationDays?: number } }) => api.patch(`/api/admin/users/${userId}`, payload),
   deleteUser: (userId: string) => api.delete(`/api/admin/users/${userId}`),
   getImports: (status?: string) => api.get('/api/admin/imports', { params: { status } }),
   getImport: (batchId: string) => api.get(`/api/admin/imports/${batchId}`),

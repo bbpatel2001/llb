@@ -203,8 +203,11 @@ export interface PaidFeature {
   name: string;
   description: string;
   enabled: boolean;
-  requiresPayment: boolean;
-  allowedRoles: string[];
+  accessRules: Array<{ role: string; access: 'denied' | 'free' | 'paid' | 'preview' }>;
+  /** @deprecated use accessRules */
+  requiresPayment?: boolean;
+  /** @deprecated use accessRules */
+  allowedRoles?: string[];
   sortOrder: number;
 }
 

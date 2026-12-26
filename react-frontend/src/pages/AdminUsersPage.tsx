@@ -16,6 +16,7 @@ interface RegisteredUser {
   createdAt: string;
   lastLoginAt?: string;
   subscription?: { status?: string; plan?: string; validUntil?: string };
+  aibeAccess?: { status?: string; validUntil?: string };
 }
 
 export function AdminUsersPage() {
@@ -27,13 +28,22 @@ export function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [roles, setRoles] = useState<RoleDefinition[]>([]);
 
-  const updateUser = async (userId: string, payload: { role?: string; active?: boolean }) => {
+  const updateUser = async (userId: string, payload: { role?: string; active?: boolean; aibeAccess?: { active: boolean; durationDays?: number } }) => {
     try {
       const response = await adminApi.updateUser(userId, payload);
       setUsers((current) => current.map((item) => item._id === userId ? response.data.user : item));
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     }
+  };
+
+  const updateAibeAccess = async (registeredUser: RegisteredUser) => {
+    const active = registeredUser.aibeAccess?.status === 'active'
+      && Boolean(registeredUser.aibeAccess.validUntil)
+      && new Date(registeredUser.aibeAccess.validUntil as string) > new Date();
+    await updateUser(registeredUser._id, active
+      ? { aibeAccess: { active: false } }
+      : { aibeAccess: { active: true, durationDays: 365 } });
   };
 
   const deleteUser = async (registeredUser: RegisteredUser) => {
@@ -88,6 +98,7 @@ export function AdminUsersPage() {
                   <th className="px-4 py-3">Email</th>
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">AIBE</th>
                   <th className="px-4 py-3">Registered</th>
                   <th className="px-4 py-3">Last login</th>
                   <th className="px-4 py-3">Actions</th>
@@ -104,6 +115,11 @@ export function AdminUsersPage() {
                         {registeredUser.active ? 'Active' : 'Inactive'}
                       </span>
                       <span className="ml-2 text-xs text-gray-500">{registeredUser.verified ? 'Verified' : 'Unverified'}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button type="button" onClick={() => void updateAibeAccess(registeredUser)} className={`rounded border px-2 py-1 text-xs ${registeredUser.aibeAccess?.status === 'active' && registeredUser.aibeAccess.validUntil && new Date(registeredUser.aibeAccess.validUntil) > new Date() ? 'border-red-200 text-red-700' : 'border-green-200 text-green-700'}`}>
+                        {registeredUser.aibeAccess?.status === 'active' && registeredUser.aibeAccess.validUntil && new Date(registeredUser.aibeAccess.validUntil) > new Date() ? 'Revoke' : 'Grant 365 days'}
+                      </button>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-500">{new Date(registeredUser.createdAt).toLocaleString()}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-500">{registeredUser.lastLoginAt ? new Date(registeredUser.lastLoginAt).toLocaleString() : 'Never'}</td>

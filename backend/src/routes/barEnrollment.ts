@@ -46,7 +46,7 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   const subjectKey = typeof req.query.subject === 'string' ? req.query.subject.trim() : '';
   const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
   let isPreview = false;
-  if (isPaidFeatureEnforcementEnabled() && !isPrivileged(req.user)) {
+  if (isPaidFeatureEnforcementEnabled() && req.user?.role !== 'admin') {
     const access = req.user?.aibeAccess;
     const hasAibeAccess = access?.status === 'active' && Boolean(access.validUntil) && new Date(access.validUntil as Date) > new Date();
     if (!hasAibeAccess) {
