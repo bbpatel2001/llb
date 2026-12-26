@@ -453,7 +453,7 @@ router.get('/users', async (req: Request, res: Response) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 100)));
     const [users, total] = await Promise.all([
       User.find({})
-        .select('name email role active verified lastLoginAt createdAt subscription')
+        .select('name email role active verified lastLoginAt createdAt subscription aibeAccess')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -478,9 +478,33 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
       updates.role = selectedRole.key;
     }
     if (req.body.active !== undefined && typeof req.body.active === 'boolean') updates.active = req.body.active;
-    if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'Provide a valid role or active status' });
+    if (req.body.aibeAccess !== undefined) {
+      const aibeAccess = req.body.aibeAccess as { active?: unknown; durationDays?: unknown };
+      if (typeof aibeAccess?.active !== 'boolean') {
+        return res.status(400).json({ message: 'AIBE access active must be true or false' });
+      }
+      if (aibeAccess.active) {
+        const durationDays = Number(aibeAccess.durationDays ?? 365);
+        if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650) {
+          return res.status(400).json({ message: 'AIBE duration must be between 1 and 3650 days' });
+        }
+        const existing = await User.findById(req.params.userId).select('aibeAccess').lean();
+        if (!existing) return res.status(404).json({ message: 'User not found' });
+        const now = new Date();
+        const currentExpiry = existing.aibeAccess?.status === 'active' && existing.aibeAccess.validUntil && existing.aibeAccess.validUntil > now
+          ? existing.aibeAccess.validUntil
+          : now;
+        updates.aibeAccess = {
+          status: 'active',
+          validUntil: new Date(currentExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000),
+        };
+      } else {
+        updates.aibeAccess = { status: 'inactive' };
+      }
+    }
+    if (Object.keys(updates).length === 0) return res.status(400).json({ message: 'Provide a valid role, active status, or AIBE access change' });
     const user = await User.findByIdAndUpdate(req.params.userId, { $set: updates }, { new: true, runValidators: true })
-      .select('name email role active verified lastLoginAt createdAt subscription')
+      .select('name email role active verified lastLoginAt createdAt subscription aibeAccess')
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
     return res.json({ user });
