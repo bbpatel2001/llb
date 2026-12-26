@@ -2,6 +2,9 @@
   "name": "llb-netlify-functions",
   "private": true,
   "version": "1.0.0",
+  "scripts": {
+    "import:cc101-consumer-forum": "npm --prefix backend run import:cc101-consumer-forum"
+  },
   "dependencies": {
     "serverless-http": "^3.2.0"
   }

@@ -65,9 +65,6 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
         return res.status(400).json({ error: 'Valid planId (semester, annual, llb_3year) is required' });
       }
       const plan = SUBSCRIPTION_PLANS[planId];
-      if (includeAibe && planId !== 'annual' && planId !== 'llb_3year') {
-        return res.status(400).json({ error: 'AIBE can be added only to annual or 3-year plans' });
-      }
       amountPaise = plan.amountPaise;
       description = `${plan.name} (${plan.durationDays} days)`;
       resolvedPlanId = plan.id;

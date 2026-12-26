@@ -310,6 +310,7 @@ async function main(): Promise<void> {
   const records = loadSourceRecords();
   const dryRun = process.argv.includes('--dry-run');
   const includeAmbiguous = process.argv.includes('--include-ambiguous');
+  const tortsOnly = process.argv.includes('--torts-only');
   await connectDB();
   try {
     try { await Answer.collection.dropIndex('text_text_keyPoints_text'); } catch { /* index may not exist */ }
@@ -323,7 +324,7 @@ async function main(): Promise<void> {
     let inserted = 0;
     let enhanced = 0;
     let skipped = 0;
-    for (const record of records) {
+    for (const record of records.filter((item) => !tortsOnly || item.subject === 'torts')) {
       const topicPattern = topicPatternFor(record.fileName);
       const preferredPattern = preferredQuestionPatternFor(record.fileName);
       const topicCandidates = topicPattern

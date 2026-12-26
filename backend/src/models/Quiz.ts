@@ -17,6 +17,7 @@ export interface IQuiz extends Document {
   questions: IQuizQuestion[];
   createdBy: string; // admin ID
   isPaid: boolean;
+  priceInr?: number;
   visibility: 'public' | 'private' | 'draft';
   tags: string[];
   statistics: {
@@ -116,6 +117,11 @@ const QuizSchema = new Schema<IQuiz>(
     isPaid: {
       type: Boolean,
       default: false,
+    },
+    priceInr: {
+      type: Number,
+      min: 1,
+      default: 99,
     },
     visibility: {
       type: String,
