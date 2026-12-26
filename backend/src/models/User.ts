@@ -21,7 +21,9 @@ export interface IUser extends Document {
   name: string;
   email: string;
   mobileNumber: string;
-  passwordHash: string;
+  passwordHash?: string;
+  authProviders?: Array<{ provider: 'google'; providerUserId: string }>;
+  profileComplete: boolean;
   role: UserRole;
   active: boolean;
   verified: boolean;
@@ -68,9 +70,13 @@ const UserSchema = new Schema<IUser>(
     },
     passwordHash: {
       type: String,
-      required: true,
       select: false,
     },
+    authProviders: [{
+      provider: { type: String, enum: ['google'], required: true },
+      providerUserId: { type: String, required: true },
+    }],
+    profileComplete: { type: Boolean, default: false, index: true },
     role: { type: String, required: true, trim: true, lowercase: true, match: /^[a-z0-9][a-z0-9_-]{1,79}$/, default: 'student', index: true },
     active: {
       type: Boolean,
@@ -133,7 +139,7 @@ UserSchema.pre('save', async function savePassword(next) {
   }
 
   try {
-    this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
+    this.passwordHash = await bcrypt.hash(this.passwordHash || '', 12);
     next();
   } catch (error) {
     next(error as Error);

@@ -57,9 +57,10 @@ export const authApi = {
     api.post('/api/auth/register', payload),
   verifyEmail: (token: string) => api.post('/api/auth/verify-email', { token }),
   resendVerification: (email: string, turnstileToken: string) => api.post('/api/auth/resend-verification', { email, turnstileToken }),
-  updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
+  updatePreferences: (payload: { university?: string; llbSemester?: number; mobileNumber?: string; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
   login: (email: string, password: string, turnstileToken: string) =>
     api.post('/api/auth/login', { email, password, turnstileToken }),
+  googleLogin: (idToken: string) => api.post('/api/auth/social/google', { idToken }),
   me: () => api.get('/api/auth/me'),
   logout: () => api.post('/api/auth/logout'),
   forgotPassword: (email: string, turnstileToken: string) => api.post('/api/auth/forgot-password', { email, turnstileToken }),

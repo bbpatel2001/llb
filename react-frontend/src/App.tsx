@@ -17,6 +17,7 @@ import {
   QuestionsPage,
   QuestionDetailPage,
   AuthPage,
+  CompleteProfilePage,
   PasswordResetPage,
   VerifyEmailPage,
   ContactPage,
@@ -58,6 +59,7 @@ function AuthenticatedRoute({ children }: { children: ReactNode }) {
 
   if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.role === 'student' && !user.profileComplete && location.pathname !== '/complete-profile') return <Navigate to="/complete-profile" replace />;
   return <>{children}</>;
 }
 
@@ -208,6 +210,7 @@ function App() {
             <Route path="/quizzes/:quizId" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/complete-profile" element={<AuthenticatedRoute><CompleteProfilePage /></AuthenticatedRoute>} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<PasswordResetPage />} />
             <Route path="/contact" element={<ContactPage />} />

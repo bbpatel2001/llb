@@ -158,6 +158,7 @@ export interface User {
   subscription?: UserSubscription;
   aibeAccess?: { status: 'inactive' | 'active' | 'expired'; validUntil?: string };
   purchasedQuizIds?: string[];
+  profileComplete?: boolean;
   createdAt?: string;
 }
 
