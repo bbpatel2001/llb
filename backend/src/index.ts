@@ -140,14 +140,17 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
   try {
     const { semester, subject, university, skip = 0, limit = 20 } = req.query;
     
-    const query: any = { fileName: { $not: /^semester1-syllabus-working-blueprint/i } };
-    query.semester = scopedSemester(req, semester);
+    const query: any = {};
+    const scoped = scopedSemester(req, semester);
+    if (scoped !== undefined) query.semester = scoped;
     if (subject) query.subject = subject as string;
     if (university) {
       const value = String(university).trim();
       query.university = { $regex: `^${escapeRegex(value === 'Gujarat University' ? 'GU' : value)}$`, $options: 'i' };
     }
-    if (isDemoUser(req.user)) query._id = { $in: await Question.distinct('paperId', demoQuestionScope(req.user)) };
+    // Keep the paper catalogue visible to demo users. Access checks still apply
+    // when they open a paper's questions; hiding the catalogue made /papers
+    // appear empty when imported papers were not linked to demo-scoped questions.
 
     const papers = await Paper.find(query)
       .skip(parseInt(skip as string))

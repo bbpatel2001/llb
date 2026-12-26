@@ -33,7 +33,7 @@ export function PapersPage() {
     try {
       setLoading(true);
       setError(null);
-      const response = await papersApi.getAll(0, 500, semesterLocked ? user?.llbSemester : undefined, undefined, user?.university === 'Gujarat University' ? 'GU' : user?.university);
+      const response = await papersApi.getAll(0, 500);
       const data = response.data.papers || [];
       setPapers(data);
       setUniversities(Array.from(new Set(data.map((paper: Paper) => paper.university))).filter((value): value is string => Boolean(value)).sort());
