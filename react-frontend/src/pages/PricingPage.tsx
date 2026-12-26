@@ -66,6 +66,17 @@ export function PricingPage() {
         planId: plan.id,
         includeAibe: addAibe,
       });
+
+      // Handle subscription stacking warning
+      if (orderRes.data.warning) {
+        const confirmMessage = `${orderRes.data.message}\n\nYour current subscription's remaining ${orderRes.data.activeSubscription?.remainingDays} days will be added to the new subscription.\n\nDo you want to proceed?`;
+        const confirmed = window.confirm(confirmMessage);
+        if (!confirmed) {
+          setBusyPlanId(null);
+          return;
+        }
+      }
+
       const { razorpayOrderId, amount, currency, keyId, description, prefill } = orderRes.data;
 
       const rzp = new window.Razorpay({

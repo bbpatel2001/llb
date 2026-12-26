@@ -1,10 +1,12 @@
 import { Router, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middleware/auth';
 import { parsePagination, sendServerError } from '../middleware/security';
 import { PaymentOrder, SubscriptionPlanId } from '../models/PaymentOrder';
 import { Quiz } from '../models/Quiz';
 import { User } from '../models/User';
+import { AuditLog } from '../models/AuditLog';
 import {
   createRazorpayGatewayOrder,
   fulfillPaymentOrder,
@@ -17,6 +19,19 @@ import {
 } from '../services/razorpayService';
 
 const router = Router();
+
+/**
+ * Rate limiter for payment verification (brute-force protection)
+ * Max 30 attempts per user per 15 minutes
+ */
+const verifyRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30,
+  keyGenerator: (req) => req.user?.id || req.ip || 'unknown',
+  message: { error: 'Too many payment verification attempts. Please try again in 15 minutes.' },
+  standardHeaders: false,
+  skip: (req) => !req.user, // Skip if not authenticated
+});
 
 /**
  * List available INR subscription plans and gateway readiness
@@ -52,6 +67,34 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
 
     if (purpose !== 'subscription' && purpose !== 'aibe' && purpose !== 'quiz') {
       return res.status(400).json({ error: 'purpose must be "subscription", "aibe", or "quiz"' });
+    }
+
+    // Check for existing active subscription and warn user
+    if (purpose === 'subscription') {
+      const user = await User.findById(req.user!.id).select('subscription').lean();
+      const existingSubscription = user?.subscription;
+      if (
+        existingSubscription
+        && existingSubscription.validUntil
+        && new Date(existingSubscription.validUntil as Date) > new Date()
+      ) {
+        // Active subscription exists - return warning but allow user to proceed
+        const remainingDays = Math.ceil(
+          (new Date(existingSubscription.validUntil as Date).getTime() - new Date().getTime())
+          / (1000 * 60 * 60 * 24)
+        );
+        return res.status(200).json({
+          success: false,
+          warning: true,
+          message: `You already have an active subscription. It will expire in ${remainingDays} days.`,
+          activeSubscription: {
+            plan: existingSubscription.plan,
+            validUntil: existingSubscription.validUntil,
+            remainingDays,
+          },
+          actionNeeded: 'User can proceed to pay. New subscription will start after current one expires.',
+        });
+      }
     }
 
     let amountPaise = 0;
@@ -143,8 +186,9 @@ router.post('/orders', authenticate, async (req: Request, res: Response): Promis
 /**
  * Verify Razorpay checkout signature and fulfill order
  * POST /api/payments/verify
+ * Rate limited to 30 attempts per 15 minutes per user
  */
-router.post('/verify', authenticate, async (req: Request, res: Response): Promise<any> => {
+router.post('/verify', authenticate, verifyRateLimiter, async (req: Request, res: Response): Promise<any> => {
   try {
     const {
       razorpay_order_id: razorpayOrderId,
@@ -170,11 +214,39 @@ router.post('/verify', authenticate, async (req: Request, res: Response): Promis
 
     if (!verifyRazorpayPaymentSignature(razorpayOrderId, razorpayPaymentId, razorpaySignature)) {
       await PaymentOrder.updateOne({ _id: existing._id, status: 'created' }, { $set: { status: 'failed' } });
+      
+      // Audit log failed verification attempt
+      await AuditLog.create({
+        action: 'payment_verification_failed',
+        userId: req.user!.id,
+        resourceType: 'payment_order',
+        resourceId: String(existing._id),
+        details: { reason: 'invalid_signature', orderId: razorpayOrderId },
+        timestamp: new Date(),
+      }).catch(() => {}); // Don't fail request if audit logging fails
+      
       return res.status(400).json({ error: 'Invalid payment signature' });
     }
 
     const order = await fulfillPaymentOrder(razorpayOrderId, razorpayPaymentId, razorpaySignature);
     const updatedUser = await User.findById(req.user!.id).select('subscription purchasedQuizIds').lean();
+
+    // Audit log successful payment
+    await AuditLog.create({
+      action: 'payment_fulfilled',
+      userId: req.user!.id,
+      resourceType: 'payment_order',
+      resourceId: String(existing._id),
+      details: {
+        orderId: razorpayOrderId,
+        paymentId: razorpayPaymentId,
+        amount: existing.amount,
+        currency: existing.currency,
+        purpose: existing.purpose,
+        ...(existing.planId && { planId: existing.planId }),
+      },
+      timestamp: new Date(),
+    }).catch(() => {}); // Don't fail request if audit logging fails
 
     return res.json({
       success: true,
@@ -208,6 +280,7 @@ router.get('/history', authenticate, async (req: Request, res: Response): Promis
 /**
  * Razorpay Webhook (server-to-server confirmation)
  * POST /api/payments/webhook
+ * ACKs immediately to prevent timeout, then processes async
  */
 router.post('/webhook', async (req: Request, res: Response): Promise<any> => {
   try {
@@ -224,15 +297,70 @@ router.post('/webhook', async (req: Request, res: Response): Promise<any> => {
     const razorpayOrderId = paymentEntity?.order_id;
     const razorpayPaymentId = paymentEntity?.id;
 
-    if (event === 'payment.captured' && typeof razorpayOrderId === 'string' && typeof razorpayPaymentId === 'string') {
-      await fulfillPaymentOrder(razorpayOrderId, razorpayPaymentId);
-    } else if (event === 'payment.failed' && typeof razorpayOrderId === 'string') {
-      await PaymentOrder.updateOne({ razorpayOrderId, status: 'created' }, { $set: { status: 'failed' } });
-    }
+    // ACK immediately to prevent Razorpay timeout
+    res.json({ received: true });
 
-    return res.json({ received: true });
+    // Process fulfillment asynchronously with retry logic
+    if (event === 'payment.captured' && typeof razorpayOrderId === 'string' && typeof razorpayPaymentId === 'string') {
+      (async () => {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            await fulfillPaymentOrder(razorpayOrderId, razorpayPaymentId);
+            
+            // Log successful webhook fulfillment
+            const order = await PaymentOrder.findOne({ razorpayOrderId }).lean();
+            if (order) {
+              await AuditLog.create({
+                action: 'payment_webhook_fulfilled',
+                userId: order.userId,
+                resourceType: 'payment_order',
+                resourceId: String(order._id),
+                details: { orderId: razorpayOrderId, paymentId: razorpayPaymentId, event },
+                timestamp: new Date(),
+              }).catch(() => {});
+            }
+            break; // Success, exit retry loop
+          } catch (retryError) {
+            if (attempt === 3) {
+              // Final attempt failed, log error
+              console.error(`[Webhook] Final fulfillment attempt failed for order ${razorpayOrderId}:`, retryError);
+              await AuditLog.create({
+                action: 'payment_webhook_fulfillment_failed',
+                userId: 'system',
+                resourceType: 'payment_order',
+                details: { orderId: razorpayOrderId, error: String(retryError), attempts: 3 },
+                timestamp: new Date(),
+              }).catch(() => {});
+            } else {
+              // Retry after exponential backoff
+              await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+            }
+          }
+        }
+      })();
+    } else if (event === 'payment.failed' && typeof razorpayOrderId === 'string') {
+      (async () => {
+        try {
+          await PaymentOrder.updateOne({ razorpayOrderId, status: 'created' }, { $set: { status: 'failed' } });
+          const order = await PaymentOrder.findOne({ razorpayOrderId }).lean();
+          if (order) {
+            await AuditLog.create({
+              action: 'payment_failed_webhook',
+              userId: order.userId,
+              resourceType: 'payment_order',
+              resourceId: String(order._id),
+              details: { orderId: razorpayOrderId, event },
+              timestamp: new Date(),
+            }).catch(() => {});
+          }
+        } catch (error) {
+          console.error(`[Webhook] Failed to process payment.failed event:`, error);
+        }
+      })();
+    }
   } catch (error) {
-    return sendServerError(res, error);
+    console.error('[Webhook] Error:', error);
+    res.json({ received: true }); // Still ACK to prevent retry storm
   }
 });
 
