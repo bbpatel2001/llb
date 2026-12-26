@@ -68,6 +68,44 @@ router.post('/roles', async (req: Request, res: Response): Promise<any> => {
   return res.status(201).json({ role });
 });
 
+router.post('/users/:userId/invalidate-sessions', async (req: Request, res: Response): Promise<any> => {
+  try {
+    if (req.user?.id === req.params.userId) {
+      return res.status(400).json({ error: 'You cannot invalidate your own session' });
+    }
+    
+    const user = await User.findById(req.params.userId).select('_id email role').lean();
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    
+    // Add invalidation token to force re-authentication
+    const invalidationToken = createHash('sha256').update(`${user._id}:${Date.now()}`).digest('hex');
+    await User.updateOne(
+      { _id: req.params.userId },
+      { $set: { sessionInvalidatedAt: new Date(), _invalidationToken: invalidationToken } }
+    );
+    
+    // Create audit log
+    await AuditLog.create({
+      action: 'user_sessions_invalidated',
+      resourceType: 'User',
+      resourceId: String(user._id),
+      details: { 
+        reason: req.body.reason || 'Role change',
+        invalidatedBy: req.user?.email
+      },
+      timestamp: new Date()
+    });
+    
+    return res.json({ 
+      success: true, 
+      message: `All sessions for ${user.email} have been invalidated. They will need to log in again.`,
+      invalidationToken 
+    });
+  } catch (error) {
+    return res.status(500).json({ error: (error as Error).message });
+  }
+});
+
 router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
   const updates: Record<string, unknown> = {};
   if (req.body.name !== undefined) updates.name = String(req.body.name).trim().slice(0, 120);
@@ -76,17 +114,80 @@ router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any>
   if (typeof req.body.active === 'boolean') updates.active = req.body.active;
   const role = await Role.findByIdAndUpdate(req.params.roleId, { $set: updates }, { new: true, runValidators: true }).lean();
   if (!role) return res.status(404).json({ error: 'Role not found' });
+  
+  // Audit the role update
+  await AuditLog.create({
+    action: 'role_updated',
+    resourceType: 'Role',
+    resourceId: String(role._id),
+    details: { roleKey: role.key, changes: updates, updatedBy: req.user?.email },
+    timestamp: new Date()
+  });
+  
   return res.json({ role });
 });
 
-router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+// Check deletion impact without deleting
+router.get('/roles/:roleId/impact', async (req: Request, res: Response): Promise<any> => {
   const role = await Role.findById(req.params.roleId).select('key system').lean();
   if (!role) return res.status(404).json({ error: 'Role not found' });
   if (role.system) return res.status(400).json({ error: 'System roles cannot be deleted' });
-  const assigned = await User.countDocuments({ role: role.key });
-  if (assigned) return res.status(400).json({ error: `Role is assigned to ${assigned} user(s). Reassign them before deleting it.` });
-  await Role.deleteOne({ _id: role._id });
-  return res.json({ success: true });
+  
+  const assignedUsers = await User.find({ role: role.key }).select('_id email name').lean();
+  const affectedSessions = assignedUsers.length; // In production, track active sessions per user
+  
+  return res.json({
+    success: true,
+    canDelete: assignedUsers.length === 0,
+    impact: {
+      assignedUsers: assignedUsers.length,
+      affectedSessions,
+      users: assignedUsers.map(u => ({ id: String(u._id), email: u.email, name: u.name }))
+    }
+  });
+});
+
+router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any> => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  
+  try {
+    const role = await Role.findById(req.params.roleId).select('key system').session(session);
+    if (!role) {
+      await session.abortTransaction();
+      return res.status(404).json({ error: 'Role not found' });
+    }
+    
+    if (role.system) {
+      await session.abortTransaction();
+      return res.status(400).json({ error: 'System roles cannot be deleted' });
+    }
+    
+    // Check assigned users within transaction
+    const assigned = await User.countDocuments({ role: role.key }).session(session);
+    if (assigned) {
+      await session.abortTransaction();
+      return res.status(400).json({ error: `Role is assigned to ${assigned} user(s). Reassign them before deleting it.` });
+    }
+    
+    // Delete role and audit log within same transaction
+    await Role.deleteOne({ _id: role._id }, { session });
+    await AuditLog.create([{
+      action: 'role_deleted',
+      resourceType: 'Role',
+      resourceId: String(role._id),
+      details: { roleKey: role.key, deletedBy: req.user?.email },
+      timestamp: new Date()
+    }], { session });
+    
+    await session.commitTransaction();
+    return res.json({ success: true, message: `Role '${role.key}' deleted` });
+  } catch (error) {
+    await session.abortTransaction();
+    return res.status(500).json({ error: (error as Error).message });
+  } finally {
+    await session.endSession();
+  }
 });
 
 router.get('/paid-features', async (_req: Request, res: Response): Promise<any> => {
@@ -507,6 +608,20 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
       .select('name email role active verified lastLoginAt createdAt subscription aibeAccess')
       .lean();
     if (!user) return res.status(404).json({ message: 'User not found' });
+    
+    // Create audit log for admin changes
+    await AuditLog.create({
+      action: 'user_updated',
+      resourceType: 'User',
+      resourceId: req.params.userId,
+      details: { 
+        changes: updates, 
+        changedBy: req.user?.email,
+        auditNote: req.body.auditNote || ''
+      },
+      timestamp: new Date()
+    });
+    
     return res.json({ user });
   } catch (error) {
     return res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to update user' });
@@ -516,8 +631,21 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
 router.delete('/users/:userId', async (req: Request, res: Response) => {
   try {
     if (req.user?.id === req.params.userId) return res.status(400).json({ message: 'You cannot delete your own administrator account' });
-    const deleted = await User.findByIdAndDelete(req.params.userId).select('_id').lean();
+    const deleted = await User.findByIdAndDelete(req.params.userId).select('_id email').lean();
     if (!deleted) return res.status(404).json({ message: 'User not found' });
+    
+    // Create audit log for user deletion
+    await AuditLog.create({
+      action: 'user_deleted',
+      resourceType: 'User',
+      resourceId: req.params.userId,
+      details: { 
+        deletedEmail: deleted.email,
+        deletedBy: req.user?.email
+      },
+      timestamp: new Date()
+    });
+    
     return res.json({ success: true });
   } catch (error) {
     return res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to delete user' });
