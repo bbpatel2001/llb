@@ -141,6 +141,9 @@ export const requireDemoQuestionScope: RequestHandler = async (req: Request, res
 export function requirePaidFeature(featureKey: string): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
+      // Always allow admins and instructors
+      if (isPrivileged(req.user)) return next();
+      
       if (isDemoUser(req.user) && !['question-bank', 'answers'].includes(featureKey)) {
         return res.status(402).json({
           error: 'A subscription is required to access this feature',
