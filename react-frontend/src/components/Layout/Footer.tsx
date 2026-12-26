@@ -20,6 +20,7 @@ export function Footer() {
               <li><Link to="/" className="hover:text-primary-400 transition">{t('home')}</Link></li>
               <li><Link to="/papers" className="hover:text-primary-400 transition">{t('papers')}</Link></li>
               <li><Link to="/study" className="hover:text-primary-400 transition">{t('study')}</Link></li>
+              <li><Link to="/exam-schedule" className="hover:text-primary-400 transition">Exam Schedule</Link></li>
               <li><Link to="/flashcards" className="hover:text-primary-400 transition">{t('flashcards')}</Link></li>
             </ul>
           </div>
@@ -27,6 +28,7 @@ export function Footer() {
             <h4 className="font-semibold text-white mb-4">{t('resources')}</h4>
             <ul className="space-y-2 text-sm">
               <li><Link to="/about" className="hover:text-primary-400 transition">{t('about')}</Link></li>
+              <li><Link to="/bar-enrollment" className="hover:text-primary-400 transition">AIBE & Bar Enrollment</Link></li>
               <li><Link to="/contact" className="hover:text-primary-400 transition">{t('contact')}</Link></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('privacy')}</a></li>
               <li><a href="#" className="hover:text-primary-400 transition">{t('terms')}</a></li>

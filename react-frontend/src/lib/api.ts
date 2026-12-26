@@ -53,8 +53,10 @@ const api = ApiClient.getInstance();
  * Authentication API
  */
 export const authApi = {
-  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
+  register: (payload: { name: string; email: string; mobileNumber: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) =>
     api.post('/api/auth/register', payload),
+  verifyEmail: (token: string) => api.post('/api/auth/verify-email', { token }),
+  resendVerification: (email: string, turnstileToken: string) => api.post('/api/auth/resend-verification', { email, turnstileToken }),
   updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => api.patch('/api/auth/preferences', payload),
   login: (email: string, password: string, turnstileToken: string) =>
     api.post('/api/auth/login', { email, password, turnstileToken }),
@@ -133,6 +135,8 @@ export const questionsApi = {
   getBySemester: (semester: number, skip = 0, limit = 50, subject?: string, type?: string) =>
     api.get(`/api/questions/semester/${semester}`, { params: { skip, limit, subject, type } }),
   getById: (id: string) => api.get(`/api/questions/${id}`),
+  getNavigation: (id: string, params: { semester?: string; subject?: string; type?: string; label?: string; search?: string; university?: string } = {}) =>
+    api.get(`/api/questions/${id}/navigation`, { params }),
   getByPaper: (paperId: string, skip = 0, limit = 100) =>
     api.get(`/api/papers/${paperId}/questions`, { params: { skip, limit } }),
   getFilters: () => api.get('/api/questions/filters'),
@@ -224,6 +228,10 @@ export const adminDashboardApi = {
  * Admin staged import and review API
  */
 export const adminApi = {
+  getRoles: () => api.get('/api/admin/roles'),
+  createRole: (payload: Record<string, unknown>) => api.post('/api/admin/roles', payload),
+  updateRole: (roleId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/roles/${roleId}`, payload),
+  deleteRole: (roleId: string) => api.delete(`/api/admin/roles/${roleId}`),
   getUsers: (params: { skip?: number; limit?: number } = {}) => api.get('/api/admin/users', { params }),
   updateUser: (userId: string, payload: { role?: string; active?: boolean }) => api.patch(`/api/admin/users/${userId}`, payload),
   deleteUser: (userId: string) => api.delete(`/api/admin/users/${userId}`),
@@ -296,4 +304,27 @@ export const adminWorkflowApi = {
 
 export const recommendationsApi = {
   get: (syllabusId?: string, limit = 10) => api.get('/api/study/recommendations', { params: { syllabusId, limit } }),
+};
+
+export const paymentsApi = {
+  getPlans: () => api.get('/api/payments/plans'),
+  createOrder: (payload: { purpose: 'subscription' | 'aibe' | 'quiz'; planId?: 'semester' | 'annual' | 'llb_3year'; quizId?: string; includeAibe?: boolean }) =>
+    api.post('/api/payments/orders', payload),
+  verifyPayment: (payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+    api.post('/api/payments/verify', payload),
+  getHistory: (skip = 0, limit = 20) => api.get('/api/payments/history', { params: { skip, limit } }),
+};
+
+export const featuresApi = {
+  getAll: () => api.get('/api/features'),
+  getWatermark: () => api.get('/api/features/watermark'),
+};
+
+export const adminFeaturesApi = {
+  getAll: () => api.get('/api/admin/paid-features'),
+  create: (payload: Record<string, unknown>) => api.post('/api/admin/paid-features', payload),
+  update: (featureId: string, payload: Record<string, unknown>) => api.patch(`/api/admin/paid-features/${featureId}`, payload),
+  remove: (featureId: string) => api.delete(`/api/admin/paid-features/${featureId}`),
+  getWatermark: () => api.get('/api/admin/watermark'),
+  updateWatermark: (payload: Record<string, unknown>) => api.patch('/api/admin/watermark', payload),
 };

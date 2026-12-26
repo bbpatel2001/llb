@@ -10,8 +10,9 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string, turnstileToken: string) => Promise<User>;
-  register: (payload: { name: string; email: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) => Promise<User>;
+  register: (payload: { name: string; email: string; mobileNumber: string; password: string; university: string; llbSemester: number; examLanguage: Locale; turnstileToken: string }) => Promise<{ message: string; requiresVerification?: boolean }>;
   updatePreferences: (payload: { university?: string; llbSemester?: number; examLanguage?: Locale }) => Promise<User>;
+  refreshUser: () => Promise<User | null>;
   logout: () => Promise<void>;
 }
 
@@ -55,10 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     register: async (payload) => {
       const response = await authApi.register(payload);
-      const sessionUser = saveSession(response.data.user, response.data.token);
-      setUser(sessionUser);
-      if (sessionUser.examLanguage) setLocale(sessionUser.examLanguage);
-      return sessionUser;
+      return response.data as { message: string; requiresVerification?: boolean };
     },
     updatePreferences: async (payload) => {
       const response = await authApi.updatePreferences(payload);
@@ -66,6 +64,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(updatedUser);
       if (updatedUser.examLanguage) setLocale(updatedUser.examLanguage);
       return updatedUser;
+    },
+    refreshUser: async () => {
+      if (!localStorage.getItem(TOKEN_KEY)) return null;
+      const response = await authApi.me();
+      const freshUser = response.data.user as User;
+      setUser(freshUser);
+      return freshUser;
     },
     logout: async () => {
       try {

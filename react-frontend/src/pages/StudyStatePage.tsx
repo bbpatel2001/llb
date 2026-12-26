@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/lib/utils';
 export function StudyStatePage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState<StudySummary | null>(null);
+  const [aibeStats, setAibeStats] = useState<{ attempts: number; questionsAttempted: number; bestPercentage: number }>({ attempts: 0, questionsAttempted: 0, bestPercentage: 0 });
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,19 @@ export function StudyStatePage() {
       setSummary(summaryResponse.data);
       setBookmarks(bookmarksResponse.data.bookmarks || []);
       setNotes(notesResponse.data.notes || []);
+      try {
+        const raw = localStorage.getItem('llb_aibe_study_stats');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setAibeStats({
+            attempts: Number(parsed.attempts) || 0,
+            questionsAttempted: Number(parsed.questionsAttempted) || 0,
+            bestPercentage: Number(parsed.bestPercentage) || 0,
+          });
+        }
+      } catch {
+        // ignore storage errors
+      }
     } catch (requestError) {
       setError(getErrorMessage(requestError));
     } finally {
@@ -48,13 +62,18 @@ export function StudyStatePage() {
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} onRetry={() => void load()} />}
       {summary && (
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {[
             ['Bookmarks', summary.bookmarks],
             ['Notes', summary.notes],
             ['Due flashcards', summary.dueFlashcards],
             ['Tracked areas', summary.progress.reduce((total, item) => total + item.items, 0)],
           ].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-white p-5 shadow"><p className="text-sm text-gray-500">{label}</p><p className="mt-2 text-2xl font-bold text-primary-700">{value}</p></div>)}
+          <Link to="/bar-enrollment/practice" className="rounded-lg bg-white p-5 shadow transition hover:ring-2 hover:ring-primary-500">
+            <p className="text-sm text-gray-500">AIBE Attempts</p>
+            <p className="mt-2 text-2xl font-bold text-primary-700">{aibeStats.attempts}</p>
+            <p className="mt-1 text-xs text-gray-500">{aibeStats.questionsAttempted} Qs attempted</p>
+          </Link>
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-2">

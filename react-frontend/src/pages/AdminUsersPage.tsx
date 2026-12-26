@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { adminApi } from '@/lib/api';
+import { RoleDefinition } from '@/types';
 import { ErrorMessage, LoadingSpinner } from '@/components';
 import { getErrorMessage } from '@/lib/utils';
 
@@ -13,6 +14,7 @@ interface RegisteredUser {
   verified: boolean;
   createdAt: string;
   lastLoginAt?: string;
+  subscription?: { status?: string; plan?: string; validUntil?: string };
 }
 
 export function AdminUsersPage() {
@@ -21,6 +23,7 @@ export function AdminUsersPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [roles, setRoles] = useState<RoleDefinition[]>([]);
 
   const updateUser = async (userId: string, payload: { role?: string; active?: boolean }) => {
     try {
@@ -48,10 +51,11 @@ export function AdminUsersPage() {
       return;
     }
 
-    adminApi.getUsers({ limit: 100 })
-      .then((response) => {
-        setUsers(response.data.users || []);
-        setTotal(response.data.total || 0);
+    Promise.all([adminApi.getUsers({ limit: 100 }), adminApi.getRoles()])
+      .then(([usersResponse, rolesResponse]) => {
+        setUsers(usersResponse.data.users || []);
+        setTotal(usersResponse.data.total || 0);
+        setRoles(rolesResponse.data.roles || []);
       })
       .catch((requestError) => setError(getErrorMessage(requestError)))
       .finally(() => setLoading(false));
@@ -104,7 +108,7 @@ export function AdminUsersPage() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <select value={registeredUser.role} onChange={(event) => void updateUser(registeredUser._id, { role: event.target.value })} className="rounded border px-2 py-1 text-xs" aria-label={`Role for ${registeredUser.email}`}>
-                          <option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Admin</option>
+                          {roles.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}
                         </select>
                         <button type="button" onClick={() => void updateUser(registeredUser._id, { active: !registeredUser.active })} className="rounded border px-2 py-1 text-xs text-gray-700">{registeredUser.active ? 'Disable' : 'Enable'}</button>
                         <button type="button" onClick={() => void deleteUser(registeredUser)} className="rounded border border-red-200 px-2 py-1 text-xs text-red-700">Delete</button>

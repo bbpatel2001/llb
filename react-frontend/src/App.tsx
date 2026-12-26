@@ -17,6 +17,7 @@ import {
   QuestionDetailPage,
   AuthPage,
   PasswordResetPage,
+  VerifyEmailPage,
   ContactPage,
   AboutPage,
   QuizPage,
@@ -27,8 +28,13 @@ import {
   AdminAuditPage,
   AdminFlashcardsPage,
   AdminUsersPage,
+  AdminRolesPage,
+  AdminWatermarkPage,
+  AdminPaidFeaturesManagerPage,
+  ExamSchedulePage,
   AdminDashboardPage,
   AdminAnswerComposerPage,
+  PricingPage,
   QuizHistoryPage,
   FlashcardHistoryPage,
   RecommendationsPage,
@@ -40,6 +46,8 @@ import {
   ArticleDetailPage,
   BlogsPage,
   BlogDetailPage,
+  BarEnrollmentPage,
+  AibePracticePage,
   NotFound,
 } from '@/pages';
 
@@ -52,13 +60,13 @@ function AuthenticatedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function AdminRoute({ children }: { children: ReactNode }) {
+function AdminRoute({ children, roles = ['admin'] }: { children: ReactNode; roles?: string[] }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role !== 'admin') {
+  if (!roles.includes(user.role)) {
     return <div className="rounded-lg bg-white p-8 text-center shadow"><h1 className="text-2xl font-bold">Administrator access required</h1></div>;
   }
   return <>{children}</>;
@@ -105,6 +113,52 @@ function NonAdminClipboardGuard() {
   return null;
 }
 
+function hasActiveSubscription(user: ReturnType<typeof useAuth>['user']): boolean {
+  if (!user) return false;
+  if (user.role === 'admin' || user.role === 'instructor' || user.role === 'feature_manager') return true;
+  return user.subscription?.status === 'active'
+    && Boolean(user.subscription.validUntil)
+    && new Date(user.subscription.validUntil as string) > new Date();
+}
+
+function SubscribedRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.role === 'student' && !hasActiveSubscription(user)) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
+        <h1 className="text-2xl font-bold text-amber-950">Subscription required</h1>
+        <p className="mt-3 text-sm leading-6 text-amber-900">Your student account needs an active subscription to access this page.</p>
+        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View subscription plans</a>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  const allowed = location.pathname === '/questions'
+    || location.pathname.startsWith('/questions/')
+    || location.pathname === '/pricing';
+
+  if (user?.role === 'demo' && !allowed) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
+        <h1 className="text-2xl font-bold text-amber-950">Subscription required</h1>
+        <p className="mt-3 text-sm leading-6 text-amber-900">This demo account can view only the IMP-Dec-26 questions and their answers.</p>
+        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View subscription plans</a>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -112,6 +166,7 @@ function App() {
         <AuthProvider>
           <NonAdminClipboardGuard />
           <AppShell>
+            <DemoSubscriptionGuard>
             <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<AuthenticatedRoute><DashboardPage /></AuthenticatedRoute>} />
@@ -124,34 +179,43 @@ function App() {
             <Route path="/admin/audit" element={<AdminRoute><AdminAuditPage /></AdminRoute>} />
             <Route path="/admin/flashcards" element={<AdminRoute><AdminFlashcardsPage /></AdminRoute>} />
             <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+            <Route path="/admin/paid-features" element={<AdminRoute roles={['admin', 'feature_manager']}><AdminPaidFeaturesManagerPage /></AdminRoute>} />
+            <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
+            <Route path="/admin/watermark" element={<AdminRoute><AdminWatermarkPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
-            <Route path="/syllabi" element={<AuthenticatedRoute><SyllabusPage /></AuthenticatedRoute>} />
-            <Route path="/syllabi/:syllabusId" element={<AuthenticatedRoute><SyllabusDetailPage /></AuthenticatedRoute>} />
+            <Route path="/syllabi" element={<SubscribedRoute><SyllabusPage /></SubscribedRoute>} />
+            <Route path="/syllabi/:syllabusId" element={<SubscribedRoute><SyllabusDetailPage /></SubscribedRoute>} />
             <Route path="/law-mapping" element={<LawMappingPage />} />
             <Route path="/law-mapping/:slug" element={<LawMappingDetailPage />} />
             <Route path="/articles" element={<ArticlesPage />} />
             <Route path="/articles/:slug" element={<ArticleDetailPage />} />
             <Route path="/blogs" element={<BlogsPage />} />
             <Route path="/blogs/:slug" element={<BlogDetailPage />} />
-            <Route path="/papers" element={<AuthenticatedRoute><PapersPage /></AuthenticatedRoute>} />
+            <Route path="/papers" element={<SubscribedRoute><PapersPage /></SubscribedRoute>} />
             <Route path="/questions" element={<AuthenticatedRoute><QuestionsPage /></AuthenticatedRoute>} />
             <Route path="/questions/:questionId" element={<AuthenticatedRoute><QuestionDetailPage /></AuthenticatedRoute>} />
-            <Route path="/papers/:paperId" element={<AuthenticatedRoute><StudyPage /></AuthenticatedRoute>} />
+            <Route path="/papers/:paperId" element={<SubscribedRoute><StudyPage /></SubscribedRoute>} />
             <Route path="/study" element={<StudyHubPage />} />
             <Route path="/study/articles" element={<StudyArticlesPage />} />
-            <Route path="/flashcards" element={<AuthenticatedRoute><FlashcardsPage /></AuthenticatedRoute>} />
-            <Route path="/flashcard-history" element={<AuthenticatedRoute><FlashcardHistoryPage /></AuthenticatedRoute>} />
+            <Route path="/flashcards" element={<SubscribedRoute><FlashcardsPage /></SubscribedRoute>} />
+            <Route path="/flashcard-history" element={<SubscribedRoute><FlashcardHistoryPage /></SubscribedRoute>} />
             <Route path="/case-laws" element={<CaseLawsPage />} />
-            <Route path="/quizzes" element={<AuthenticatedRoute><QuizPage /></AuthenticatedRoute>} />
+            <Route path="/quizzes" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
             <Route path="/quiz-history" element={<AuthenticatedRoute><QuizHistoryPage /></AuthenticatedRoute>} />
-            <Route path="/quizzes/:quizId" element={<AuthenticatedRoute><QuizPage /></AuthenticatedRoute>} />
+            <Route path="/quizzes/:quizId" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<PasswordResetPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/exam-schedule" element={<ExamSchedulePage />} />
+            <Route path="/bar-enrollment" element={<BarEnrollmentPage />} />
+            <Route path="/bar-enrollment/practice" element={<AuthenticatedRoute><AibePracticePage /></AuthenticatedRoute>} />
             <Route path="*" element={<NotFound />} />
             </Routes>
+            </DemoSubscriptionGuard>
           </AppShell>
         </AuthProvider>
       </LocaleProvider>

@@ -3,7 +3,8 @@ import { Quiz, QuizAttempt } from '../models/Quiz';
 import { Question, relatedQuestionGroupKey } from '../models/Question';
 import { Flashcard } from '../models/Flashcard';
 import QuizGenerationService from '../services/quizGenerationService';
-import { authenticate, isPrivileged, requireRole } from '../middleware/auth';
+import { authenticate, isPrivileged, requirePaidFeature, requireRole, scopedSemester } from '../middleware/auth';
+import { hasUserUnlockedQuiz } from '../services/razorpayService';
 
 const router = Router();
 
@@ -43,7 +44,7 @@ async function getTimedQuestions(req: Request) {
   });
 }
 
-router.get('/timed/availability', async (req: Request, res: Response): Promise<any> => {
+router.get('/timed/availability', requirePaidFeature('mock-tests'), async (req: Request, res: Response): Promise<any> => {
   try {
     const available = (await getTimedQuestions(req)).length;
     return res.json({ available, minimumRequired: 5, canStart: available >= 5, semester: req.user!.llbSemester || 1, university: req.user!.university || '' });
@@ -53,7 +54,7 @@ router.get('/timed/availability', async (req: Request, res: Response): Promise<a
 });
 
 /** Create a student-accessible timed exam from the current semester question bank. */
-router.post('/timed', async (req: Request, res: Response): Promise<any> => {
+router.post('/timed', requirePaidFeature('mock-tests'), async (req: Request, res: Response): Promise<any> => {
   try {
     const requestedCount = Math.min(Math.max(Number(req.body.questionCount) || 20, 5), 50);
     const semester = req.user!.llbSemester || 1;
@@ -208,7 +209,7 @@ router.post('/mcq-generate', requireRole('admin', 'instructor'), async (req: Req
  * Get all quizzes with filters
  * GET /api/quizzes
  */
-router.get('/', async (req: Request, res: Response): Promise<any> => {
+router.get('/', requirePaidFeature('mock-tests'), async (req: Request, res: Response): Promise<any> => {
   try {
     const {
       subject,
@@ -222,7 +223,7 @@ router.get('/', async (req: Request, res: Response): Promise<any> => {
 
     const quizzes = await QuizGenerationService.getQuizzes({
       subject: subject as string,
-      semester: semester ? parseInt(semester as string) : undefined,
+      semester: scopedSemester(req, semester),
       difficulty: difficulty as string,
       isPaid: isPaid ? isPaid === 'true' : undefined,
       visibility: isPrivileged(req.user)
@@ -242,11 +243,12 @@ router.get('/', async (req: Request, res: Response): Promise<any> => {
  * Get quiz details with questions
  * GET /api/quizzes/:quizId
  */
-router.get('/:quizId', async (req: Request, res: Response): Promise<any> => {
+router.get('/:quizId', requirePaidFeature('mock-tests'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { quizId } = req.params;
 
     const quiz = await QuizGenerationService.getQuizWithContent(quizId);
+    if (!isPrivileged(req.user) && quiz.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Quiz not found' });
     if (!isPrivileged(req.user) && quiz.visibility !== 'public') {
       return res.status(403).json({ error: 'Quiz is not published' });
     }
@@ -326,9 +328,22 @@ router.delete('/:quizId', requireRole('admin', 'instructor'), async (req: Reques
  * Start a quiz attempt
  * POST /api/quizzes/:quizId/start
  */
-router.post('/:quizId/start', async (req: Request, res: Response): Promise<any> => {
+router.post('/:quizId/start', requirePaidFeature('mock-tests'), async (req: Request, res: Response): Promise<any> => {
   try {
     const { quizId } = req.params;
+    const quiz = await Quiz.findById(quizId).select('_id isPaid priceInr semester').lean();
+    if (!quiz) {
+      return res.status(404).json({ error: 'Quiz not found' });
+    }
+    if (!isPrivileged(req.user) && quiz.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Quiz not found' });
+    if (quiz.isPaid && !(await hasUserUnlockedQuiz(req.user!.id, quizId))) {
+      return res.status(402).json({
+        error: 'Payment required to start this quiz',
+        code: 'PAYMENT_REQUIRED',
+        quizId,
+        priceInr: quiz.priceInr || 99,
+      });
+    }
     const attemptData = await QuizGenerationService.startQuizAttempt(quizId, req.user!.id);
 
     return res.status(201).json({ success: true, ...attemptData });
