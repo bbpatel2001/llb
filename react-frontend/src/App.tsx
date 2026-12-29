@@ -117,33 +117,6 @@ function NonAdminClipboardGuard() {
   return null;
 }
 
-function hasActiveSubscription(user: ReturnType<typeof useAuth>['user']): boolean {
-  if (!user) return false;
-  if (user.role === 'admin' || user.role === 'instructor' || user.role === 'feature_manager') return true;
-  return user.subscription?.status === 'active'
-    && Boolean(user.subscription.validUntil)
-    && new Date(user.subscription.validUntil as string) > new Date();
-}
-
-function SubscribedRoute({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
-  const { t } = useLocale();
-  const location = useLocation();
-
-  if (loading) return <div className="p-8 text-center text-gray-600">Checking sign-in…</div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role === 'student' && !hasActiveSubscription(user)) {
-    return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-amber-950">{t('subscriptionRequired')}</h1>
-        <p className="mt-3 text-sm leading-6 text-amber-900">{t('subscriptionMessage')}</p>
-        <a href="/pricing" className="mt-5 inline-flex rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{t('viewPlans')}</a>
-      </div>
-    );
-  }
-  return <>{children}</>;
-}
-
 function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { t } = useLocale();
