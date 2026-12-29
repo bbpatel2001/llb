@@ -148,20 +148,31 @@ app.get("/api/papers", authenticate, async (req: Request, res: Response) => {
       const value = String(university).trim();
       query.university = { $regex: `^${escapeRegex(value === 'Gujarat University' ? 'GU' : value)}$`, $options: 'i' };
     }
-    // Keep the paper catalogue visible to demo users. Access checks still apply
-    // when they open a paper's questions; hiding the catalogue made /papers
-    // appear empty when imported papers were not linked to demo-scoped questions.
+
+    const total = await Paper.countDocuments(query);
+    const { canAccessFeature } = await import('./services/featureAccessService');
+    let featureAccess = await canAccessFeature(req, 'question-papers');
+    if (!('_id' in featureAccess.feature) || !featureAccess.feature._id) {
+      featureAccess = await canAccessFeature(req, 'question-bank');
+    }
+    const isPreview = featureAccess.isPreview;
+    const previewLimit = isPreview ? (featureAccess.previewLimit ?? 2) : undefined;
+
+    const effectiveSkip = isPreview ? 0 : parseInt(skip as string, 10) || 0;
+    const effectiveLimit = isPreview ? (previewLimit as number) : parseInt(limit as string, 10) || 20;
 
     const papers = await Paper.find(query)
-      .skip(parseInt(skip as string))
-      .limit(parseInt(limit as string));
-    
-    const total = await Paper.countDocuments(query);
+      .sort({ year: -1, createdAt: -1 })
+      .skip(effectiveSkip)
+      .limit(effectiveLimit);
 
     res.json({
       papers,
       total,
-      page: Math.floor(parseInt(skip as string) / parseInt(limit as string)) + 1,
+      page: isPreview ? 1 : Math.floor(effectiveSkip / effectiveLimit) + 1,
+      preview: isPreview,
+      previewLimit,
+      hasMore: isPreview && total > (previewLimit as number),
     });
   } catch (error) {
     sendServerError(res, error);
@@ -270,17 +281,21 @@ app.get("/api/questions", authenticate, async (req: Request, res: Response) => {
     Object.assign(query, demoQuestionScope(req.user));
     const { canAccessFeature } = await import('./services/featureAccessService');
     const access = await canAccessFeature(req, 'question-bank');
-    const isPreview = !access.allowed && req.user?.role === 'student';
-    if (!access.allowed && !isPreview) {
-      return res.status(402).json({ error: 'An active subscription is required to access this feature', code: 'PAYMENT_REQUIRED', feature: 'question-bank' });
+    if (!access.allowed) {
+      return res.status(access.reason === 'feature_disabled' ? 403 : 402).json({
+        error: access.reason === 'feature_disabled' ? 'This feature is currently unavailable' : 'An active subscription is required to access this feature',
+        code: access.reason === 'feature_disabled' ? 'FEATURE_DISABLED' : 'PAYMENT_REQUIRED',
+        feature: 'question-bank',
+      });
     }
+    const isPreview = access.isPreview;
     const offset = isPreview ? 0 : parseInt(skip as string);
-    const pageSize = isPreview ? 1 : Math.min(parseInt(limit as string), 100);
+    const pageSize = isPreview ? (access.previewLimit ?? 1) : Math.min(parseInt(limit as string), 100);
     const [questions, total] = await Promise.all([
       Question.find(query).skip(offset).limit(pageSize).sort({ semester: 1, subject: 1, questionNumber: 1 }),
       Question.countDocuments(query),
     ]);
-    return res.json({ questions, total, page: Math.floor(offset / pageSize) + 1, preview: isPreview });
+    return res.json({ questions, total, page: Math.floor(offset / pageSize) + 1, preview: isPreview, previewLimit: access.previewLimit });
   } catch (error) {
     return sendServerError(res, error);
   }

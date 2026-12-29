@@ -71,6 +71,15 @@ export const contactApi = {
   submit: (payload: { name: string; email: string; category: string; message: string; turnstileToken: string; questionId?: string }) => api.post('/api/contact', payload),
 };
 
+export const adminFeedbackApi = {
+  getAll: (params: { category?: string; status?: string } = {}) =>
+    api.get('/api/admin/feedback', { params }),
+  update: (id: string, data: { status?: 'new' | 'reviewed' | 'resolved'; adminReply?: string }) =>
+    api.patch(`/api/admin/feedback/${id}`, data),
+  remove: (id: string) =>
+    api.delete(`/api/admin/feedback/${id}`),
+};
+
 /**
  * Flashcards API
  */

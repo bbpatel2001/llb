@@ -46,15 +46,19 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   const subjectKey = typeof req.query.subject === 'string' ? req.query.subject.trim() : '';
   const lang = (typeof req.query.lang === 'string' ? req.query.lang.trim() : 'en') as AnswerLanguage;
   let isPreview = false;
-  if (isPaidFeatureEnforcementEnabled() && req.user?.role !== 'admin') {
+  let previewLimit = 2;
+  if (isPaidFeatureEnforcementEnabled() && req.user?.role !== 'admin' && req.user?.role !== 'instructor') {
+    const { canAccessFeature } = await import('../services/featureAccessService');
+    const policy = await canAccessFeature(req, 'aibe-practice');
     const access = req.user?.aibeAccess;
     const hasAibeAccess = access?.status === 'active' && Boolean(access.validUntil) && new Date(access.validUntil as Date) > new Date();
-    if (!hasAibeAccess) {
+    if (!hasAibeAccess && policy.access !== 'free') {
       isPreview = true;
+      previewLimit = policy.previewLimit ?? 2;
     }
   }
   const requestedLimit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
-  const limit = isPreview ? 2 : requestedLimit;
+  const limit = isPreview ? previewLimit : requestedLimit;
 
 const AIBE_SUBJECT_WEIGHTAGE: Array<{ key: string; count: number }> = [
   { key: 'constitutional', count: 10 },

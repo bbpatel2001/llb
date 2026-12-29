@@ -325,8 +325,32 @@ router.get('/:questionId/:type', authenticate, requirePaidFeature('answers'), as
   try {
     const { questionId, type } = req.params;
     const language = getAnswerLanguage(req.query.language);
-      const question = await Question.findOne({ _id: questionId, ...demoQuestionScope(req.user) }).select('semester').lean();
+    const question = await Question.findOne({ _id: questionId, ...demoQuestionScope(req.user) }).select('semester paperId questionNumber').lean();
     if (!question || (!isPrivileged(req.user) && question.semester !== req.user!.llbSemester)) return res.status(404).json({ error: 'Answer not found' });
+
+    const { canAccessFeature } = await import('../services/featureAccessService');
+    const access = await canAccessFeature(req, 'answers');
+    if (access.isPreview) {
+      const previewLimit = access.previewLimit ?? 1;
+      const scopeFilter: Record<string, unknown> = question.paperId
+        ? { paperId: question.paperId }
+        : { semester: question.semester };
+      const allowedQuestions = await Question.find(scopeFilter)
+        .sort({ questionNumber: 1, _id: 1 })
+        .limit(previewLimit)
+        .select('_id')
+        .lean();
+      const allowedIds = new Set(allowedQuestions.map((q) => String(q._id)));
+      if (!allowedIds.has(String(questionId))) {
+        return res.status(402).json({
+          error: `Subscribe to unlock answers beyond the first ${previewLimit} question${previewLimit === 1 ? '' : 's'}.`,
+          code: 'PAYMENT_REQUIRED',
+          previewLimit,
+          feature: 'answers',
+        });
+      }
+    }
+
     const answer = await Answer.findOne({
       questionId,
       type,
@@ -338,7 +362,7 @@ router.get('/:questionId/:type', authenticate, requirePaidFeature('answers'), as
       return res.status(404).json({ error: 'Answer not found' });
     }
 
-    return res.json({ success: true, answer: await hydrateAnswerContent(answer.toObject()) });
+    return res.json({ success: true, answer: await hydrateAnswerContent(answer.toObject()), preview: access.isPreview, previewLimit: access.previewLimit });
   } catch (error) {
     return sendServerError(res, error);
   }

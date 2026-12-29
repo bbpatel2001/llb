@@ -84,7 +84,7 @@ export function QuestionsPage() {
           setRepeatedQuestions(response.data.groups || []);
           setIsPreview(false);
         } else {
-          const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, label: label || undefined, search: search || undefined, university: user?.university || undefined, skip: (page - 1) * limit, limit });
+          const response = await questionsApi.getAll({ semester: selectedSemesters.length ? selectedSemesters.join(',') : undefined, subject: subject || undefined, type: type || undefined, label: label || undefined, search: search || undefined, skip: (page - 1) * limit, limit });
           setQuestions(response.data.questions || []); setTotal(response.data.total || 0); setIsPreview(Boolean(response.data.preview));
         }
       } catch (err) { setError(getErrorMessage(err)); }
@@ -93,8 +93,8 @@ export function QuestionsPage() {
     load();
   }, [selectedSemesters, subject, type, label, search, page, user?.university, view]);
 
-  const visibleQuestions = isPreview ? questions.slice(0, 1) : questions;
-  const visibleRepeatedQuestions = isPreview ? repeatedQuestions.slice(0, 1) : repeatedQuestions;
+  const visibleQuestions = questions;
+  const visibleRepeatedQuestions = repeatedQuestions;
   const [showSubscriptionAlert, setShowSubscriptionAlert] = useState(false);
 
   const reset = () => { setSelectedSemesters(semesterLocked && user?.llbSemester ? [user.llbSemester] : []); setSubject(''); setType(''); setLabel(''); setSearch(''); setSemesterMenuOpen(false); setPage(1); };
@@ -157,10 +157,12 @@ export function QuestionsPage() {
       </> : <>
         <div className="flex items-center justify-between"><p className="text-gray-600">{isGujarati ? `${total} માંથી ${visibleQuestions.length} ${visibleQuestions.length === 1 ? 'પ્રશ્ન' : 'પ્રશ્નો'} દર્શાવેલ છે` : `Showing ${visibleQuestions.length} of ${total} question(s)`}</p><span className="text-sm text-gray-500">{isGujarati ? `પૃષ્ઠ ${page} / ${pages}` : `Page ${page} of ${pages}`}</span></div>
         <QuestionList questions={visibleQuestions} />
-        {isPreview && total > 1 && (
+        {isPreview && total > visibleQuestions.length && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-center shadow-sm">
-            <h2 className="text-lg font-bold text-amber-950">Subscription required for the next question</h2>
-            <p className="mt-2 text-sm text-amber-900">Your free preview shows 1 question and its answer. Subscribe to unlock the full question bank.</p>
+            <h2 className="text-lg font-bold text-amber-950">Subscription required for more questions</h2>
+            <p className="mt-2 text-sm text-amber-900">
+              Your free preview shows {visibleQuestions.length} {visibleQuestions.length === 1 ? 'question' : 'questions'} and {visibleQuestions.length === 1 ? 'its answer' : 'their answers'}. Subscribe to unlock the full question bank.
+            </p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => setShowSubscriptionAlert(true)} className="rounded-lg border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">Next Question</button>
               <Link to="/pricing" className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">View Plans &amp; Subscribe</Link>

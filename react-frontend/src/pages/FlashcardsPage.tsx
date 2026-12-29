@@ -15,6 +15,8 @@ export function FlashcardsPage() {
   const [subjectFilter, setSubjectFilter] = useState<string>('');
   const [selectedDeck, setSelectedDeck] = useState<string>('');
   const [cards, setCards] = useState<Flashcard[]>([]);
+  const [isPreview, setIsPreview] = useState(false);
+  const [previewLimit, setPreviewLimit] = useState<number | undefined>(undefined);
   const [availableCounts, setAvailableCounts] = useState<Record<string, number>>({});
   const [deckRefreshToken, setDeckRefreshToken] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -75,6 +77,8 @@ export function FlashcardsPage() {
     flashcardsApi.getDeck(selectedDeck)
       .then((response) => {
         setCards(response.data.flashcards || []);
+        setIsPreview(Boolean(response.data.preview));
+        setPreviewLimit(response.data.previewLimit);
         if (typeof response.data.availableCount === 'number') {
           setAvailableCounts((current) => ({ ...current, [selectedDeck]: response.data.availableCount }));
         }
@@ -97,6 +101,22 @@ export function FlashcardsPage() {
         </div>
         <button type="button" onClick={() => void loadDecks()} className="rounded border border-primary-700 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50">{t('refreshDecks')}</button>
       </div>
+
+      {isPreview && cards.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-amber-900">
+          <div className="text-sm">
+            <span className="font-semibold">Preview mode:</span> Showing{' '}
+            <strong>{previewLimit ?? cards.length}</strong> free{' '}
+            {(previewLimit ?? cards.length) === 1 ? 'flashcard' : 'flashcards'}. Subscribe to unlock the full deck.
+          </div>
+          <a
+            href="/pricing"
+            className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+          >
+            Subscribe now
+          </a>
+        </div>
+      )}
 
       {decks.length > 0 && (
         <div className="grid gap-4 rounded-lg border bg-gray-50 p-4 md:grid-cols-3">

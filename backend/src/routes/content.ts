@@ -185,11 +185,19 @@ router.get('/flashcards/deck/:deckId', authenticate, requirePaidFeature('flashca
     );
     if (!isPrivileged(req.user) && result.deck.semester !== req.user!.llbSemester) return res.status(404).json({ error: 'Deck not found' });
 
+    const { canAccessFeature } = await import('../services/featureAccessService');
+    const access = await canAccessFeature(req, 'flashcards');
+    const isPreview = access.isPreview;
+    const previewLimit = isPreview ? (access.previewLimit ?? 2) : undefined;
+    const flashcards = isPreview ? result.flashcards.slice(0, previewLimit) : result.flashcards;
+
     return res.json({
       deck: result.deck,
-      flashcards: result.flashcards,
-      count: result.count,
+      flashcards,
+      count: flashcards.length,
       availableCount: result.availableCount,
+      preview: isPreview,
+      previewLimit,
     });
   } catch (error) {
     return sendServerError(res, error);

@@ -23,16 +23,61 @@ export function hasActiveSubscription(user: { role?: string; subscription?: { st
     && new Date(user.subscription.validUntil as Date | string) > new Date();
 }
 
-export async function getFeatureConfig(key: string) {
-  const saved = await PaidFeature.findOne({ key }).lean();
-  return saved || { key, name: key, description: '', enabled: false, accessRules: [], requiresPayment: true, allowedRoles: [], sortOrder: 999 };
+export function isPrivilegedRole(role?: string): boolean {
+  return role === 'admin' || role === 'instructor';
 }
 
-export async function canAccessFeature(req: Request, key: string): Promise<{ allowed: boolean; reason?: 'feature_disabled' | 'payment_required' | 'preview'; feature: Awaited<ReturnType<typeof getFeatureConfig>>; access: FeatureAccessMode }> {
+export async function getFeatureConfig(key: string) {
+  const saved = await PaidFeature.findOne({ key }).lean();
+  return saved || {
+    key,
+    name: key,
+    description: '',
+    enabled: false,
+    accessRules: [],
+    requiresPayment: true,
+    allowedRoles: [],
+    sortOrder: 999,
+  };
+}
+
+export interface FeatureAccessResult {
+  allowed: boolean;
+  reason?: 'feature_disabled' | 'payment_required' | 'preview';
+  isPreview: boolean;
+  previewLimit?: number;
+  feature: Awaited<ReturnType<typeof getFeatureConfig>>;
+  access: FeatureAccessMode;
+}
+
+export async function canAccessFeature(req: Request, key: string): Promise<FeatureAccessResult> {
   const feature = await getFeatureConfig(key);
-  const access = (feature.accessRules || []).find((rule) => rule.role === req.user?.role)?.access || 'denied';
-  if (!feature.enabled) return { allowed: false, reason: 'feature_disabled', feature, access };
-  if (access === 'free') return { allowed: true, feature, access };
-  if (access === 'paid' && hasActiveSubscription(req.user)) return { allowed: true, feature, access };
-  return { allowed: false, reason: access === 'preview' ? 'preview' : 'payment_required', feature, access };
+
+  // Admins and instructors have unrestricted access to all features.
+  if (isPrivilegedRole(req.user?.role)) {
+    return { allowed: true, isPreview: false, feature, access: 'free' };
+  }
+
+  const rule = (feature.accessRules || []).find((r) => r.role === req.user?.role);
+  const access: FeatureAccessMode = rule?.access || 'denied';
+
+  if (!feature.enabled) {
+    return { allowed: false, reason: 'feature_disabled', isPreview: false, feature, access };
+  }
+
+  if (access === 'free') {
+    return { allowed: true, isPreview: false, feature, access };
+  }
+
+  // Paid students (active subscription) get full access for their current semester.
+  if (hasActiveSubscription(req.user) && (access === 'paid' || access === 'preview')) {
+    return { allowed: true, isPreview: false, feature, access };
+  }
+
+  if (access === 'preview') {
+    const previewLimit = typeof rule?.previewLimit === 'number' && rule.previewLimit >= 1 ? Math.floor(rule.previewLimit) : 1;
+    return { allowed: true, reason: 'preview', isPreview: true, previewLimit, feature, access };
+  }
+
+  return { allowed: false, reason: 'payment_required', isPreview: false, feature, access };
 }

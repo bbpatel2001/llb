@@ -17,8 +17,8 @@ export function SyllabusPage() {
   const { t } = useLocale();
   const [syllabi, setSyllabi] = useState<Syllabus[]>([]);
   const [universities, setUniversities] = useState<SyllabusUniversitySummary[]>([]);
-  const [selectedUniversity, setSelectedUniversity] = useState(() => user?.university || 'all');
-  const [semester, setSemester] = useState<'all' | number>(() => user?.llbSemester || 'all');
+  const [selectedUniversity, setSelectedUniversity] = useState('all');
+  const [semester, setSemester] = useState<'all' | number>(() => (user?.role === 'student' && user?.llbSemester ? user.llbSemester : 'all'));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

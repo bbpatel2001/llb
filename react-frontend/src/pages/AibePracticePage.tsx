@@ -312,6 +312,23 @@ export function AibePracticePage() {
         </div>
       )}
 
+      {/* Preview Banner */}
+      {!loading && !requiresSubscription && isPreview && questions.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-amber-900">
+          <div className="text-sm">
+            <span className="font-semibold">Preview mode:</span> You are viewing{' '}
+            <strong>{questions.length}</strong> free AIBE practice{' '}
+            {questions.length === 1 ? 'question' : 'questions'}. Subscribe to unlock full 100-question mock tests and subject-wise practice.
+          </div>
+          <Link
+            to="/pricing"
+            className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+          >
+            Subscribe now
+          </Link>
+        </div>
+      )}
+
       {/* Main Content */}
       {loading ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">

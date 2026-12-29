@@ -194,9 +194,19 @@ router.get('/paid-features', async (_req: Request, res: Response): Promise<any> 
   return res.json({ features: await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean() });
 });
 
-function normalizeAccessRules(value: unknown): Array<{ role: string; access: FeatureAccessMode }> {
+function normalizeAccessRules(value: unknown): Array<{ role: string; access: FeatureAccessMode; previewLimit?: number }> {
   if (!Array.isArray(value)) return [];
-  return value.map((rule) => ({ role: String((rule as Record<string, unknown>)?.role || '').trim().toLowerCase(), access: String((rule as Record<string, unknown>)?.access || 'denied') as FeatureAccessMode }))
+  return value
+    .map((rule) => {
+      const r = rule as Record<string, unknown>;
+      const role = String(r?.role || '').trim().toLowerCase();
+      const access = String(r?.access || 'denied') as FeatureAccessMode;
+      const rawLimit = Number(r?.previewLimit);
+      const previewLimit = access === 'preview' && Number.isFinite(rawLimit) && rawLimit >= 1
+        ? Math.min(100, Math.floor(rawLimit))
+        : undefined;
+      return previewLimit !== undefined ? { role, access, previewLimit } : { role, access };
+    })
     .filter((rule) => /^[a-z0-9][a-z0-9_-]{1,79}$/.test(rule.role) && FEATURE_ACCESS_MODES.includes(rule.access));
 }
 
@@ -237,6 +247,47 @@ router.patch('/paid-features/:featureId', async (req: Request, res: Response): P
 router.delete('/paid-features/:featureId', async (req: Request, res: Response): Promise<any> => {
   const feature = await PaidFeature.findByIdAndDelete(req.params.featureId).select('_id').lean();
   if (!feature) return res.status(404).json({ error: 'Paid feature not found' });
+  return res.json({ success: true });
+});
+
+router.get('/feedback', async (req: Request, res: Response): Promise<any> => {
+  const { Feedback } = await import('../models/Feedback');
+  const filter: Record<string, unknown> = {};
+  if (typeof req.query.category === 'string' && ['general', 'bug', 'content', 'suggestion', 'account'].includes(req.query.category)) {
+    filter.category = req.query.category;
+  }
+  if (typeof req.query.status === 'string' && ['new', 'reviewed', 'resolved'].includes(req.query.status)) {
+    filter.status = req.query.status;
+  }
+  const items = await Feedback.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+  return res.json({ feedback: items });
+});
+
+router.patch('/feedback/:feedbackId', async (req: Request, res: Response): Promise<any> => {
+  if (!mongoose.isValidObjectId(req.params.feedbackId)) return res.status(400).json({ error: 'Invalid feedback id' });
+  const { Feedback } = await import('../models/Feedback');
+  const updates: Record<string, unknown> = {};
+  if (typeof req.body.status === 'string' && ['new', 'reviewed', 'resolved'].includes(req.body.status)) {
+    updates.status = req.body.status;
+  }
+  if (typeof req.body.adminReply === 'string') {
+    const reply = req.body.adminReply.trim().slice(0, 5000);
+    updates.adminReply = reply;
+    if (reply) {
+      updates.repliedAt = new Date();
+      if (!updates.status) updates.status = 'reviewed';
+    }
+  }
+  const item = await Feedback.findByIdAndUpdate(req.params.feedbackId, { $set: updates }, { new: true, runValidators: true }).lean();
+  if (!item) return res.status(404).json({ error: 'Feedback not found' });
+  return res.json({ feedback: item });
+});
+
+router.delete('/feedback/:feedbackId', async (req: Request, res: Response): Promise<any> => {
+  if (!mongoose.isValidObjectId(req.params.feedbackId)) return res.status(400).json({ error: 'Invalid feedback id' });
+  const { Feedback } = await import('../models/Feedback');
+  const item = await Feedback.findByIdAndDelete(req.params.feedbackId).select('_id').lean();
+  if (!item) return res.status(404).json({ error: 'Feedback not found' });
   return res.json({ success: true });
 });
 

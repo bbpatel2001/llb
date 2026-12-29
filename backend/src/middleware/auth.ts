@@ -152,7 +152,10 @@ export function requirePaidFeature(featureKey: string): RequestHandler {
         });
       }
       const { canAccessFeature } = await import('../services/featureAccessService');
-      const access = await canAccessFeature(req, featureKey);
+      let access = await canAccessFeature(req, featureKey);
+      if (featureKey === 'question-papers' && (!('_id' in access.feature) || !access.feature._id)) {
+        access = await canAccessFeature(req, 'question-bank');
+      }
       if (access.allowed) return next();
       return res.status(access.reason === 'payment_required' ? 402 : 403).json({
         error: access.reason === 'payment_required' ? 'An active subscription is required to access this feature' : 'This feature is currently unavailable',

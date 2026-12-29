@@ -22,11 +22,14 @@ export function PapersPage() {
   const [error, setError] = useState<string | null>(null);
   const [semester, setSemester] = useState<number | undefined>(() => searchParams.get('semester') ? Number(searchParams.get('semester')) : user?.llbSemester);
   const [subject, setSubject] = useState(() => searchParams.get('subject') || '');
-  const [university, setUniversity] = useState(() => searchParams.get('university') || (user?.university === 'Gujarat University' ? 'GU' : user?.university || ''));
+  const [university, setUniversity] = useState(() => searchParams.get('university') || '');
   const [year, setYear] = useState(() => searchParams.get('year') || '');
   const [sortOrder, setSortOrder] = useState('relevant');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [isPreview, setIsPreview] = useState(false);
+  const [previewLimit, setPreviewLimit] = useState<number | undefined>(undefined);
+  const [totalPapersCount, setTotalPapersCount] = useState<number>(0);
   const paperPageSize = 12;
 
   const fetchPapers = useCallback(async () => {
@@ -36,6 +39,9 @@ export function PapersPage() {
       const response = await papersApi.getAll(0, 500);
       const data = response.data.papers || [];
       setPapers(data);
+      setIsPreview(Boolean(response.data.preview));
+      setPreviewLimit(response.data.previewLimit);
+      setTotalPapersCount(Number(response.data.total ?? data.length));
       setUniversities(Array.from(new Set(data.map((paper: Paper) => paper.university))).filter((value): value is string => Boolean(value)).sort());
       const paperYears: string[] = data.map((paper: Paper) => String(paper.year));
       setYears(Array.from(new Set<string>(paperYears)).sort((first, second) => Number(second) - Number(first)));
@@ -119,6 +125,26 @@ export function PapersPage() {
         <div className="min-w-0"><p className="text-xs font-semibold italic">“{t('papersQuote')}”</p><p className="mt-1 text-[10px] text-secondary">— Nelson Mandela</p></div>
         <GraduationCap className="ml-auto hidden h-14 w-14 shrink-0 text-primary-600/10 sm:block" aria-hidden="true" />
       </section>
+
+      {isPreview && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-amber-900">
+          <div className="text-sm">
+            <span className="font-semibold">Preview mode:</span> Showing the latest{' '}
+            <strong>{previewLimit ?? papers.length}</strong>{' '}
+            {(previewLimit ?? papers.length) === 1 ? 'paper' : 'papers'}
+            {totalPapersCount > (previewLimit ?? papers.length)
+              ? ` out of ${totalPapersCount}`
+              : ''}
+            . Subscribe to unlock all papers for your semester.
+          </div>
+          <Link
+            to="/pricing"
+            className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+          >
+            Subscribe now
+          </Link>
+        </section>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_250px]">
         <div className="min-w-0 space-y-4">

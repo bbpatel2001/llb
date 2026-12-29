@@ -6,6 +6,8 @@ export type FeatureAccessMode = typeof FEATURE_ACCESS_MODES[number];
 export interface IPaidFeatureAccessRule {
   role: string;
   access: FeatureAccessMode;
+  /** Maximum number of items accessible when access === 'preview' (e.g., 1 answer, 2 papers, 2 AIBE questions). */
+  previewLimit?: number;
 }
 
 export interface IPaidFeature extends Document {
@@ -32,6 +34,7 @@ const PaidFeatureSchema = new Schema<IPaidFeature>(
     accessRules: [{
       role: { type: String, required: true, trim: true, lowercase: true },
       access: { type: String, enum: FEATURE_ACCESS_MODES, required: true },
+      previewLimit: { type: Number, min: 1, max: 100 },
     }],
     requiresPayment: { type: Boolean, default: true },
     allowedRoles: { type: [String], default: ['admin', 'instructor', 'student'] },

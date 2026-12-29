@@ -43,6 +43,7 @@ export { AdminPaidFeaturesPage } from './AdminPaidFeaturesPage';
 export { AdminPaidFeaturesEditorPage } from './AdminPaidFeaturesEditorPage';
 export { AdminPaidFeaturesManagerPage } from './AdminPaidFeaturesManagerPage';
 export { AdminRolesPage } from './AdminRolesPage';
+export { AdminFeedbackPage } from './AdminFeedbackPage';
 export { AdminWatermarkPage } from './AdminWatermarkPage';
 export { ExamSchedulePage } from './ExamSchedulePage';
 export { BarEnrollmentPage } from './BarEnrollmentPage';

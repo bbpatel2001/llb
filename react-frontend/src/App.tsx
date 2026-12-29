@@ -32,6 +32,7 @@ import {
   AdminUsersPage,
   AdminRolesPage,
   AdminWatermarkPage,
+  AdminFeedbackPage,
   AdminPaidFeaturesManagerPage,
   ExamSchedulePage,
   AdminDashboardPage,
@@ -149,6 +150,8 @@ function DemoSubscriptionGuard({ children }: { children: ReactNode }) {
   const location = useLocation();
   const allowed = location.pathname === '/questions'
     || location.pathname.startsWith('/questions/')
+    || location.pathname === '/syllabi'
+    || location.pathname.startsWith('/syllabi/')
     || location.pathname === '/pricing';
 
   if (user?.role === 'demo' && !allowed) {
@@ -187,6 +190,7 @@ function App() {
             <Route path="/admin/paid-features" element={<AdminRoute roles={['admin', 'feature_manager']}><AdminPaidFeaturesManagerPage /></AdminRoute>} />
             <Route path="/admin/roles" element={<AdminRoute><AdminRolesPage /></AdminRoute>} />
             <Route path="/admin/watermark" element={<AdminRoute><AdminWatermarkPage /></AdminRoute>} />
+            <Route path="/admin/feedback" element={<AdminRoute><AdminFeedbackPage /></AdminRoute>} />
             <Route path="/recommendations" element={<RecommendationsPage />} />
             <Route path="/syllabi" element={<SyllabusPage />} />
             <Route path="/syllabi/:syllabusId" element={<SyllabusDetailPage />} />
@@ -196,18 +200,18 @@ function App() {
             <Route path="/articles/:slug" element={<ArticleDetailPage />} />
             <Route path="/blogs" element={<BlogsPage />} />
             <Route path="/blogs/:slug" element={<BlogDetailPage />} />
-            <Route path="/papers" element={<SubscribedRoute><PapersPage /></SubscribedRoute>} />
+            <Route path="/papers" element={<AuthenticatedRoute><PapersPage /></AuthenticatedRoute>} />
             <Route path="/questions" element={<AuthenticatedRoute><QuestionsPage /></AuthenticatedRoute>} />
             <Route path="/questions/:questionId" element={<AuthenticatedRoute><QuestionDetailPage /></AuthenticatedRoute>} />
-            <Route path="/papers/:paperId" element={<SubscribedRoute><StudyPage /></SubscribedRoute>} />
+            <Route path="/papers/:paperId" element={<AuthenticatedRoute><StudyPage /></AuthenticatedRoute>} />
             <Route path="/study" element={<StudyHubPage />} />
             <Route path="/study/articles" element={<StudyArticlesPage />} />
-            <Route path="/flashcards" element={<SubscribedRoute><FlashcardsPage /></SubscribedRoute>} />
-            <Route path="/flashcard-history" element={<SubscribedRoute><FlashcardHistoryPage /></SubscribedRoute>} />
+            <Route path="/flashcards" element={<AuthenticatedRoute><FlashcardsPage /></AuthenticatedRoute>} />
+            <Route path="/flashcard-history" element={<AuthenticatedRoute><FlashcardHistoryPage /></AuthenticatedRoute>} />
             <Route path="/case-laws" element={<CaseLawsPage />} />
-            <Route path="/quizzes" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
+            <Route path="/quizzes" element={<AuthenticatedRoute><QuizPage /></AuthenticatedRoute>} />
             <Route path="/quiz-history" element={<AuthenticatedRoute><QuizHistoryPage /></AuthenticatedRoute>} />
-            <Route path="/quizzes/:quizId" element={<SubscribedRoute><QuizPage /></SubscribedRoute>} />
+            <Route path="/quizzes/:quizId" element={<AuthenticatedRoute><QuizPage /></AuthenticatedRoute>} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/complete-profile" element={<AuthenticatedRoute><CompleteProfilePage /></AuthenticatedRoute>} />

@@ -10,7 +10,58 @@ import { AibeAccessPlan, PaymentOrderRecord, PaymentPlan } from '@/types';
 import { useLocale } from '@/context/LocaleContext';
 
 export function PricingPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const isGu = locale === 'gu';
+  const guPlans: Record<string, { name: string; description: string; features: string[] }> = {
+    semester: {
+      name: 'સેમેસ્ટર પાસ',
+      description: 'એક સંપૂર્ણ 6 મહિનાના LLB સેમેસ્ટર માટે સંપૂર્ણ પરીક્ષા તૈયારી.',
+      features: [
+        'અમર્યાદિત પેઇડ પ્રેક્ટિસ ટેસ્ટ અને મોક પરીક્ષાઓ',
+        'સંપૂર્ણ સેમેસ્ટર પ્રશ્ન બેંક અને દ્વિભાષી જવાબો',
+        'નવા IMP અને મોડેલ જવાબોની પ્રાથમિકતા એક્સેસ',
+      ],
+    },
+    annual: {
+      name: 'વાર્ષિક સ્કોલર',
+      description: 'મહત્તમ બચત સાથે બે સેમેસ્ટર માટે આખા વર્ષની એક્સેસ.',
+      features: [
+        '365 દિવસ માટે સેમેસ્ટર પાસની તમામ સુવિધાઓ',
+        'બે સંપૂર્ણ LLB સેમેસ્ટરનો સમાવેશ',
+        'ફ્લેશકાર્ડ્સ, અભ્યાસક્રમ અને પ્રગતિ વિશ્લેષણ',
+      ],
+    },
+    complete: {
+      name: '3-વર્ષ LLB સંપૂર્ણ',
+      description: 'તમારી સમગ્ર 3-વર્ષની LLB ડિગ્રી (તમામ 6 સેમેસ્ટર) માટે સંપૂર્ણ એક્સેસ.',
+      features: [
+        'સંપૂર્ણ 3-વર્ષ LLB એક્સેસ (1,095 દિવસ)',
+        'તમામ 6 સેમેસ્ટર અને તમામ વિષયોનો સમાવેશ',
+        'શ્રેષ્ઠ મૂલ્ય — સમગ્ર ડિગ્રી માટે એક જ વાર ચુકવણી',
+      ],
+    },
+  };
+  const aibeGu = {
+    name: 'AIBE પ્રેક્ટિસ એક્સેસ',
+    description: 'AIBE મોક ટેસ્ટ, વિષયવાર પ્રેક્ટિસ, સમજૂતીઓ અને પ્રશ્ન બેંક એક્સેસ.',
+  };
+  const copy = {
+    mostPopular: isGu ? 'સૌથી લોકપ્રિય' : 'Most Popular',
+    days: isGu ? 'દિવસ' : 'days',
+    addAibe: (price: number) =>
+      isGu ? `AIBE પ્રેક્ટિસ એક્સેસ ઉમેરો (+₹${price})` : `Add AIBE Practice Access (+₹${price})`,
+    openingCheckout: isGu ? 'ચેકઆઉટ ખુલી રહ્યું છે…' : 'Opening Checkout…',
+    pay: (price: number) => (isGu ? `₹${price} ચૂકવો` : `Pay ₹${price}`),
+    buyAibe: (price: number) => (isGu ? `₹${price} માં AIBE ખરીદો` : `Buy AIBE for ₹${price}`),
+    signInToSubscribe: isGu ? 'સબ્સ્ક્રાઇબ કરવા સાઇન ઇન કરો' : 'Sign in to Subscribe',
+    paymentHistory: isGu ? 'ચુકવણી ઇતિહાસ' : 'Payment History',
+    noPayments: isGu ? 'હજી સુધી કોઈ ચુકવણી નોંધાયેલ નથી.' : 'No payments recorded yet.',
+    orderId: isGu ? 'ઓર્ડર ID' : 'Order ID',
+    details: isGu ? 'વિગતો' : 'Details',
+    amount: isGu ? 'રકમ' : 'Amount',
+    status: isGu ? 'સ્થિતિ' : 'Status',
+    date: isGu ? 'તારીખ' : 'Date',
+  };
   const { user, refreshUser } = useAuth();
   const privileged = user?.role === 'admin' || user?.role === 'instructor';
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
@@ -208,6 +259,13 @@ export function PricingPage() {
           const isAddingAibe = Boolean(includeAibe[plan.id]);
           const isBusy = busyPlanId === `${plan.id}${isAddingAibe ? '-aibe' : ''}`;
           const totalPrice = plan.priceInr + (isAddingAibe ? (aibePlan?.priceInr || 400) : 0);
+          const localized = isGu
+            ? (guPlans[plan.id]
+              || (plan.durationDays === 1095 || /3-?year/i.test(plan.name) ? guPlans.complete : undefined))
+            : undefined;
+          const displayName = localized?.name || plan.name;
+          const displayDescription = localized?.description || plan.description;
+          const displayFeatures = localized?.features || plan.features;
           return (
             <article
               key={plan.id}
@@ -217,20 +275,20 @@ export function PricingPage() {
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-slate-900">{plan.name}</h2>
+                  <h2 className="text-xl font-bold text-slate-900">{displayName}</h2>
                   {isPopular && (
                     <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">
-                      Most Popular
+                      {copy.mostPopular}
                     </span>
                   )}
                 </div>
-                <p className="mt-2 text-sm text-slate-600">{plan.description}</p>
+                <p className="mt-2 text-sm text-slate-600">{displayDescription}</p>
                 <p className="mt-5 text-3xl font-extrabold text-slate-950">
                   ₹{plan.priceInr}
-                  <span className="text-sm font-normal text-slate-500"> / {plan.durationDays} days</span>
+                  <span className="text-sm font-normal text-slate-500"> / {plan.durationDays} {copy.days}</span>
                 </p>
                 <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
-                  {plan.features.map((feature) => (
+                  {displayFeatures.map((feature) => (
                     <li key={feature} className="flex items-start gap-2">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                       <span>{feature}</span>
@@ -246,7 +304,7 @@ export function PricingPage() {
                       className="mt-0.5 h-4 w-4 accent-primary-600"
                     />
                     <span>
-                      <span className="block font-semibold">Add AIBE Practice Access (+₹{aibePlan.priceInr})</span>
+                      <span className="block font-semibold">{copy.addAibe(aibePlan.priceInr)}</span>
                       <span className="mt-0.5 block text-xs text-blue-800">{t('oneTimeAddon')}</span>
                     </span>
                   </label>
@@ -266,7 +324,7 @@ export function PricingPage() {
                     }`}
                   >
                     <CreditCard className="h-4 w-4" />
-                    {isBusy ? 'Opening Checkout…' : `Pay ₹${totalPrice}`}
+                    {isBusy ? copy.openingCheckout : copy.pay(totalPrice)}
                   </button>
                 ) : (
                   <Link
@@ -274,7 +332,7 @@ export function PricingPage() {
                     state={{ from: '/pricing' }}
                     className="inline-flex w-full items-center justify-center rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
                   >
-                    Sign in to Subscribe
+                    {copy.signInToSubscribe}
                   </Link>
                 )}
               </div>
@@ -285,11 +343,11 @@ export function PricingPage() {
           <article className="flex flex-col justify-between rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6 shadow-sm ring-2 ring-blue-200">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xl font-bold text-slate-900">{aibePlan.name}</h2>
+                <h2 className="text-xl font-bold text-slate-900">{isGu ? aibeGu.name : aibePlan.name}</h2>
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">{t('standalone')}</span>
               </div>
-              <p className="mt-2 text-sm text-slate-600">{aibePlan.description}</p>
-              <p className="mt-5 text-3xl font-extrabold text-slate-950">₹{aibePlan.priceInr}<span className="text-sm font-normal text-slate-500"> / {aibePlan.durationDays} days</span></p>
+              <p className="mt-2 text-sm text-slate-600">{isGu ? aibeGu.description : aibePlan.description}</p>
+              <p className="mt-5 text-3xl font-extrabold text-slate-950">₹{aibePlan.priceInr}<span className="text-sm font-normal text-slate-500"> / {aibePlan.durationDays} {copy.days}</span></p>
               <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
                 <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>{t('aibePractice')}</span></li>
                 <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span>{t('instantExplanations')}</span></li>
@@ -298,7 +356,7 @@ export function PricingPage() {
             <div className="mt-6">
               {user ? (
                 <button type="button" disabled={!gatewayEnabled || Boolean(busyPlanId)} onClick={() => void handleAibeOnly()} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:bg-blue-300">
-                  <CreditCard className="h-4 w-4" />{busyPlanId === 'aibe' ? 'Opening Checkout…' : 'Buy AIBE for ₹400'}
+                  <CreditCard className="h-4 w-4" />{busyPlanId === 'aibe' ? copy.openingCheckout : copy.buyAibe(aibePlan.priceInr)}
                 </button>
               ) : (
                 <Link to="/login" state={{ from: '/pricing' }} className="inline-flex w-full items-center justify-center rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">{t('signInToBuy')}</Link>
@@ -312,21 +370,21 @@ export function PricingPage() {
         <section className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <ShieldCheck className="h-5 w-5 text-primary-600" /> Payment History
+              <ShieldCheck className="h-5 w-5 text-primary-600" /> {copy.paymentHistory}
             </h2>
           </div>
           {history.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">No payments recorded yet.</p>
+            <p className="mt-4 text-sm text-slate-500">{copy.noPayments}</p>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead>
                   <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="py-2 pr-4">Order ID</th>
-                    <th className="py-2 pr-4">Details</th>
-                    <th className="py-2 pr-4">Amount</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2">Date</th>
+                    <th className="py-2 pr-4">{copy.orderId}</th>
+                    <th className="py-2 pr-4">{copy.details}</th>
+                    <th className="py-2 pr-4">{copy.amount}</th>
+                    <th className="py-2 pr-4">{copy.status}</th>
+                    <th className="py-2">{copy.date}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

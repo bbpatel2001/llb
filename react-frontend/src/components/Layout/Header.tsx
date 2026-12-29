@@ -56,8 +56,19 @@ export function Header({ showNavigation, mobileOpen, onMenuToggle }: HeaderProps
             <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
             <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
           </button>}
-          <Link to={user ? '/my-study' : '/login'} aria-label={user ? user.name : t('signIn')} className={`${user ? 'px-1.5 py-1.5' : 'px-2 py-2'} flex items-center gap-2 rounded-lg text-xs font-semibold text-slate-700 transition hover:bg-slate-100`}>
-            {user ? <><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 font-semibold text-white">{initials}</span><span className="hidden max-w-24 truncate sm:inline">{user.name}</span><span className="hidden text-slate-400 sm:inline">⌄</span></> : <><UserCircle className="h-5 w-5" /><span>Sign in</span></>}
+          <Link to={user ? '/complete-profile' : '/login'} title={user ? 'Edit profile' : undefined} aria-label={user ? user.name : t('signIn')} className={`${user ? 'px-1.5 py-1.5' : 'px-2 py-2'} flex items-center gap-2 rounded-lg text-xs font-semibold text-slate-700 transition hover:bg-slate-100`}>
+            {user ? (
+              <>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 font-semibold text-white">{initials}</span>
+                <span className="hidden max-w-28 truncate sm:inline">{user.name}</span>
+                <span className="hidden rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-semibold capitalize text-primary-700 border border-primary-200 sm:inline">
+                  {user.role.replace('_', ' ')}
+                </span>
+                <span className="hidden text-slate-400 sm:inline">⌄</span>
+              </>
+            ) : (
+              <><UserCircle className="h-5 w-5" /><span>Sign in</span></>
+            )}
           </Link>
           {!user && <Link to="/register" className="hidden rounded-lg bg-primary-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-primary-700 sm:inline-flex">{t('createAccount')}</Link>}
         </div>
