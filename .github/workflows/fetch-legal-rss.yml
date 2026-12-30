@@ -30,4 +30,4 @@ jobs:
       - name: Run RSS feed fetcher
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
-        run: npx ts-node src/scripts/fetchLegalRss.ts
+        run: npx tsx src/scripts/fetchLegalRss.ts

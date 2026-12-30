@@ -127,20 +127,20 @@ export function QuestionsPage() {
               ? (isGujarati ? `${selectedSemesters.length} સેમેસ્ટર પસંદ કરેલ` : `${selectedSemesters.length} semester${selectedSemesters.length === 1 ? '' : 's'} selected`)
               : (isGujarati ? 'સેમેસ્ટર પ્રમાણે ફિલ્ટર કરો' : 'Filter by semester')}
           </button>
-          {semesterMenuOpen && <div className="absolute z-10 mt-1 w-full rounded-lg border bg-white p-3 shadow-lg">
+          {semesterMenuOpen && <div className="absolute left-0 top-full z-30 mt-1 w-full rounded-lg border bg-white p-3 shadow-lg">
             {[1, 2, 3, 4, 5, 6].map((value) => <label key={value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-gray-50">
               <input type="checkbox" checked={selectedSemesters.includes(value)} disabled={semesterLocked && value !== user?.llbSemester} onChange={(e) => { setSelectedSemesters((current) => e.target.checked ? [...current, value].sort((a, b) => a - b) : current.filter((item) => item !== value)); setSemesterMenuOpen(false); setPage(1); }} />
               <span>{isGujarati ? 'સેમેસ્ટર' : 'Semester'} {value}</span>
             </label>)}
           </div>}
         </div>
-        <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ વિષયો' : 'All subjects'}</option>{(selectedSemesters.length === 1 && selectedSemesters[0] === 1 ? [...SEMESTER1_SUBJECTS] : subjects).map((value) => <option key={value} value={value}>{isGujarati ? subjectLabelsGu[value] || value : value}</option>)}</select>
-        <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ પ્રકારો' : 'All types'}</option>{types.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-        <select value={label} onChange={(e) => { setLabel(e.target.value); setPage(1); }} className="rounded-lg border px-3 py-2" aria-label={isGujarati ? 'પ્રશ્ન સંગ્રહ' : 'Question collection'}>
+        <select value={subject} onChange={(e) => { setSubject(e.target.value); setPage(1); }} className="w-full min-w-0 rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ વિષયો' : 'All subjects'}</option>{(selectedSemesters.length === 1 && selectedSemesters[0] === 1 ? [...SEMESTER1_SUBJECTS] : subjects).map((value) => <option key={value} value={value}>{isGujarati ? subjectLabelsGu[value] || value : value}</option>)}</select>
+        <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="w-full min-w-0 rounded-lg border px-3 py-2"><option value="">{isGujarati ? 'તમામ પ્રકારો' : 'All types'}</option>{types.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <select value={label} onChange={(e) => { setLabel(e.target.value); setPage(1); }} className="w-full min-w-0 rounded-lg border px-3 py-2" aria-label={isGujarati ? 'પ્રશ્ન સંગ્રહ' : 'Question collection'}>
           <option value="">{isGujarati ? 'તમામ સંગ્રહ' : 'All collections'}</option>
           {labels.map((item) => <option key={item.value} value={item.value}>{isGujarati ? (collectionLabelsGu[item.value] || item.label || item.value) : (item.label || item.value)} ({item.count})</option>)}
         </select>
-        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={isGujarati ? 'પ્રશ્નો શોધો...' : 'Search questions...'} className="rounded-lg border px-3 py-2 lg:col-span-2" />
+        <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={isGujarati ? 'પ્રશ્નો શોધો...' : 'Search questions...'} className="w-full min-w-0 rounded-lg border px-3 py-2 lg:col-span-2" />
         {semesterLocked && <p className="text-xs text-primary-700 sm:col-span-2 lg:col-span-6">Showing content for your selected Semester {user?.llbSemester}. Law cases and general resources are available across semesters.</p>}
         <button type="button" onClick={reset} className="text-sm text-gray-600 hover:text-primary-700 text-left">{isGujarati ? 'ફિલ્ટર્સ સાફ કરો' : 'Clear filters'}</button>
       </div>

@@ -51,6 +51,7 @@ import {
   BlogDetailPage,
   BarEnrollmentPage,
   AibePracticePage,
+  BareActsPage,
   NotFound,
 } from '@/pages';
 
@@ -195,6 +196,7 @@ function App() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/exam-schedule" element={<ExamSchedulePage />} />
             <Route path="/bar-enrollment" element={<BarEnrollmentPage />} />
+            <Route path="/bar-enrollment/bare-acts" element={<BareActsPage />} />
             <Route path="/bar-enrollment/practice" element={<AuthenticatedRoute><AibePracticePage /></AuthenticatedRoute>} />
             <Route path="*" element={<NotFound />} />
             </Routes>
