@@ -58,13 +58,13 @@ const DEFAULT_FEATURES = [
   {
     key: 'aibe-practice',
     name: 'AIBE Practice',
-    description: 'AIBE mock tests and subject-wise practice (free students see 2 questions).',
+    description: 'AIBE mock tests and subject-wise practice (controlled via Paid Features).',
     enabled: true,
     sortOrder: 40,
     accessRules: [
       { role: 'admin', access: 'free' as const },
       { role: 'instructor', access: 'free' as const },
-      { role: 'student', access: 'preview' as const, previewLimit: 2 },
+      { role: 'student', access: 'free' as const },
     ],
   },
   {

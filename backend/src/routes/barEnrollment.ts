@@ -50,11 +50,19 @@ router.get('/practice/questions', authenticate, async (req: Request, res: Respon
   if (isPaidFeatureEnforcementEnabled() && req.user?.role !== 'admin' && req.user?.role !== 'instructor') {
     const { canAccessFeature } = await import('../services/featureAccessService');
     const policy = await canAccessFeature(req, 'aibe-practice');
+    if (!policy.feature.enabled) {
+      return res.status(403).json({ message: 'AIBE practice is currently disabled', code: 'FEATURE_DISABLED' });
+    }
     const access = req.user?.aibeAccess;
     const hasAibeAccess = access?.status === 'active' && Boolean(access.validUntil) && new Date(access.validUntil as Date) > new Date();
-    if (!hasAibeAccess && policy.access !== 'free') {
-      isPreview = true;
-      previewLimit = policy.previewLimit ?? 2;
+    if (!hasAibeAccess) {
+      if (policy.access === 'paid') {
+        return res.status(402).json({ message: 'AIBE access required', code: 'AIBE_PAYMENT_REQUIRED' });
+      }
+      if (policy.access === 'preview') {
+        isPreview = true;
+        previewLimit = policy.previewLimit ?? 2;
+      }
     }
   }
   const requestedLimit = Math.min(100, Math.max(1, Number(req.query.limit) || (mode === 'mock' ? 100 : 20)));
