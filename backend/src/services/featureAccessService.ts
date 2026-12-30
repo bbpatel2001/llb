@@ -2,8 +2,31 @@ import { Request } from 'express';
 import { FeatureAccessMode, PaidFeature } from '../models/PaidFeature';
 import { DEFAULT_ROLES, Role } from '../models/Role';
 
+const DEFAULT_PAID_FEATURES = [
+  {
+    key: 'aibe-practice',
+    name: 'AIBE Practice',
+    description: 'AIBE mock tests and subject-wise practice (controlled via Paid Features).',
+    enabled: true,
+    sortOrder: 40,
+    accessRules: [
+      { role: 'admin', access: 'free' as const },
+      { role: 'instructor', access: 'free' as const },
+      { role: 'student', access: 'free' as const },
+    ],
+  },
+];
+
 export async function ensureDefaultRoles() {
   await Promise.all(DEFAULT_ROLES.map((role) => Role.updateOne({ key: role.key }, { $setOnInsert: role }, { upsert: true })));
+}
+
+export async function ensureDefaultPaidFeatures() {
+  await Promise.all(
+    DEFAULT_PAID_FEATURES.map((feature) =>
+      PaidFeature.updateOne({ key: feature.key }, { $setOnInsert: feature }, { upsert: true }),
+    ),
+  );
 }
 
 export async function roleHasPermission(roleKey: string, permission: string): Promise<boolean> {
@@ -28,7 +51,14 @@ export function isPrivilegedRole(role?: string): boolean {
 }
 
 export async function getFeatureConfig(key: string) {
-  const saved = await PaidFeature.findOne({ key }).lean();
+  let saved = await PaidFeature.findOne({ key }).lean();
+  if (!saved) {
+    const defaultFeature = DEFAULT_PAID_FEATURES.find((f) => f.key === key);
+    if (defaultFeature) {
+      await PaidFeature.updateOne({ key }, { $setOnInsert: defaultFeature }, { upsert: true });
+      saved = await PaidFeature.findOne({ key }).lean();
+    }
+  }
   return saved || {
     key,
     name: key,

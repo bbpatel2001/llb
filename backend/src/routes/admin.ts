@@ -191,6 +191,8 @@ router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any
 });
 
 router.get('/paid-features', async (_req: Request, res: Response): Promise<any> => {
+  const { ensureDefaultPaidFeatures } = await import('../services/featureAccessService');
+  await ensureDefaultPaidFeatures();
   return res.json({ features: await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean() });
 });
 

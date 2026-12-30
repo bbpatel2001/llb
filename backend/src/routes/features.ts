@@ -7,6 +7,8 @@ import { WatermarkSetting } from '../models/WatermarkSetting';
 const router = Router();
 
 router.get('/', authenticate, async (req: Request, res: Response): Promise<any> => {
+  const { ensureDefaultPaidFeatures } = await import('../services/featureAccessService');
+  await ensureDefaultPaidFeatures();
   const saved = await PaidFeature.find({}).sort({ sortOrder: 1, name: 1 }).lean();
   return res.json({ features: saved, enforcementEnabled: isPaidFeatureEnforcementEnabled(), hasActiveSubscription: hasActiveSubscription(req.user) });
 });
