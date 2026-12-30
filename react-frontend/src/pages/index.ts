@@ -48,3 +48,4 @@ export { AdminWatermarkPage } from './AdminWatermarkPage';
 export { ExamSchedulePage } from './ExamSchedulePage';
 export { BarEnrollmentPage } from './BarEnrollmentPage';
 export { AibePracticePage } from './AibePracticePage';
+export { BareActsPage } from './BareActsPage';

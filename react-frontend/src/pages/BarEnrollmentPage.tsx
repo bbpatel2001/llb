@@ -82,12 +82,19 @@ export function BarEnrollmentPage() {
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-200 sm:text-base">
           {t('barEnrollment.subtitle')}
         </p>
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link
             to="/bar-enrollment/practice"
             className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100"
           >
             <span>{t('barEnrollment.practice.ctaButton')}</span>
+          </Link>
+          <Link
+            to="/bar-enrollment/bare-acts"
+            className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>Bare Acts Library &amp; Index</span>
           </Link>
         </div>
       </section>
