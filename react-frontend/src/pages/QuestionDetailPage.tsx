@@ -16,7 +16,7 @@ import { formatMarks, getErrorMessage } from '@/lib/utils';
 import { useLocale } from '@/context/LocaleContext';
 import { useAuth } from '@/context/AuthContext';
 import { adminApi } from '@/lib/api';
-import { CheckCircle2, Wand2, BookOpen, Lightbulb } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Lightbulb, Wand2 } from 'lucide-react';
 
 function FormattedAnswer({ text }: { text: string }) {
   const rawBlocks = text.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
@@ -439,6 +439,16 @@ export function QuestionDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <Link
+          to={`/questions${location.search}`}
+          className="inline-flex items-center gap-2 text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>{locale === 'gu' ? 'પ્રશ્નો પર પાછા જાઓ' : 'Back to Questions'}</span>
+        </Link>
+      </div>
+
       {/* Question Header */}
       <div>
         <article className="rounded-lg border-l-4 border-blue-600 bg-blue-50 px-6 py-5">
@@ -797,6 +807,35 @@ export function QuestionDetailPage() {
                         </div>
                         {answer.formattedContent?.length ? <FormattedBlocks blocks={answer.formattedContent} /> : <FormattedAnswer text={normalizeAnswerText(answer.text || answer.answer || '')} />}
                       </div>
+
+                      {(navigation.previous || navigation.next) && (
+                        <div className="flex items-center justify-between gap-4 border-t border-gray-200 pt-4">
+                          {navigation.previous ? (
+                            <Link
+                              to={`/questions/${navigation.previous._id}${location.search}`}
+                              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                              <span>
+                                {locale === 'gu' ? 'અગાઉનો પ્રશ્ન' : 'Previous Question'}
+                                {navigation.previous.questionNumber ? ` (${navigation.previous.questionNumber})` : ''}
+                              </span>
+                            </Link>
+                          ) : <span />}
+                          {navigation.next ? (
+                            <Link
+                              to={`/questions/${navigation.next._id}${location.search}`}
+                              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors"
+                            >
+                              <span>
+                                {locale === 'gu' ? 'આગળનો પ્રશ્ન' : 'Next Question'}
+                                {navigation.next.questionNumber ? ` (${navigation.next.questionNumber})` : ''}
+                              </span>
+                              <ChevronRight className="h-4 w-4" />
+                            </Link>
+                          ) : <span />}
+                        </div>
+                      )}
 
                       <AnswerReviewPanel answer={answer} />
 

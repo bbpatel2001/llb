@@ -89,6 +89,7 @@ router.post('/users/:userId/invalidate-sessions', async (req: Request, res: Resp
       action: 'user_sessions_invalidated',
       resourceType: 'User',
       resourceId: String(user._id),
+      result: 'success',
       details: { 
         reason: req.body.reason || 'Role change',
         invalidatedBy: req.user?.email
@@ -120,6 +121,7 @@ router.patch('/roles/:roleId', async (req: Request, res: Response): Promise<any>
     action: 'role_updated',
     resourceType: 'Role',
     resourceId: String(role._id),
+    result: 'success',
     details: { roleKey: role.key, changes: updates, updatedBy: req.user?.email },
     timestamp: new Date()
   });
@@ -176,6 +178,7 @@ router.delete('/roles/:roleId', async (req: Request, res: Response): Promise<any
       action: 'role_deleted',
       resourceType: 'Role',
       resourceId: String(role._id),
+      result: 'success',
       details: { roleKey: role.key, deletedBy: req.user?.email },
       timestamp: new Date()
     }], { session });
@@ -667,6 +670,7 @@ router.patch('/users/:userId', async (req: Request, res: Response) => {
       action: 'user_updated',
       resourceType: 'User',
       resourceId: req.params.userId,
+      result: 'success',
       details: { 
         changes: updates, 
         changedBy: req.user?.email,
@@ -692,6 +696,7 @@ router.delete('/users/:userId', async (req: Request, res: Response) => {
       action: 'user_deleted',
       resourceType: 'User',
       resourceId: req.params.userId,
+      result: 'success',
       details: { 
         deletedEmail: deleted.email,
         deletedBy: req.user?.email
