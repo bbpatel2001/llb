@@ -88,14 +88,19 @@ export function QuestionDesignPreview({
     return `${isGujarati ? monthNames[month] || month : month.slice(0, 3)}-${item.paper.year}`;
   };
   const examOccurrences = Array.from(new Set([occurrenceLabel(question), ...related.map(occurrenceLabel)].filter(Boolean)));
-  const sections = isGujarati
-    ? ['પ્રસ્તાવના', 'કાયદાકીય જોગવાઈઓ', 'યોજના અને પ્રક્રિયા', 'વ્યવહારુ ઉદાહરણ', 'મર્યાદાઓ', 'નિષ્કર્ષ']
-    : ['Introduction', 'Legal provisions', 'Scheme and procedure', 'Practical example', 'Limitations', 'Conclusion'];
   const answerBlocks = answer ? answerParagraphs(answer) : [];
   const comparisonHeadingIndex = answerBlocks.findIndex((block) => /^(?:9\.|9\s+).*?(?:તુલનાત્મક કોષ્ટક|comparative table)/i.test(block));
   const comparisonEndIndex = comparisonHeadingIndex >= 0
     ? answerBlocks.findIndex((block, index) => index > comparisonHeadingIndex && /^(?:10\.|10\s+)/.test(block))
     : -1;
+  const answerHeadings = answerBlocks
+    .map((paragraph, index) => ({ paragraph, index }))
+    .filter(({ paragraph, index }) => {
+      if (comparisonHeadingIndex >= 0 && index > comparisonHeadingIndex && (comparisonEndIndex < 0 || index < comparisonEndIndex)) {
+        return false;
+      }
+      return index === comparisonHeadingIndex || isTopicHeading(paragraph);
+    });
   const comparisonValues = comparisonHeadingIndex >= 0
     ? answerBlocks.slice(comparisonHeadingIndex + 1, comparisonEndIndex > comparisonHeadingIndex ? comparisonEndIndex : undefined)
     : [];
@@ -168,12 +173,12 @@ export function QuestionDesignPreview({
                   if (comparisonHeadingIndex >= 0 && index > comparisonHeadingIndex && (comparisonEndIndex < 0 || index < comparisonEndIndex)) return null;
                   if (index === comparisonHeadingIndex) {
                     return <div key={index}>
-                      <h3 className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
+                      <h3 id={`answer-section-${index}`} className="mt-6 scroll-mt-20 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
                       {comparisonRows.length > 0 && <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200"><table className="min-w-full border-collapse text-left text-sm"><thead className="bg-slate-100"><tr>{comparisonRows[0].map((cell, cellIndex) => <th key={cellIndex} className="border-b border-slate-200 px-4 py-3 font-bold text-slate-900">{cell}</th>)}</tr></thead><tbody>{comparisonRows.slice(1).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex} className="border-t border-slate-200 px-4 py-3 align-top text-slate-700">{cell}</td>)}</tr>)}</tbody></table></div>}
                     </div>;
                   }
                   return isTopicHeading(paragraph)
-                    ? <h3 key={index} className="mt-6 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
+                    ? <h3 id={`answer-section-${index}`} className="mt-6 scroll-mt-20 rounded-lg border-l-4 border-blue-600 bg-blue-50 px-4 py-3 text-lg font-bold text-slate-950 first:mt-0">{paragraph}</h3>
                     : <p key={index}>{paragraph}</p>;
                 })}
               </div>
@@ -191,11 +196,20 @@ export function QuestionDesignPreview({
           </div>}
         </main>
 
-        <aside className="space-y-5 lg:sticky lg:top-5 lg:self-start">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-sm font-bold text-slate-950">{isGujarati ? 'આ જવાબમાં' : 'In this answer'}</h2>
-            <div className="mt-3 space-y-2 text-sm text-slate-700">{sections.map((section, index) => <div key={section} className="flex gap-2"><span className="font-bold text-blue-600">{index + 1}.</span><span>{section}</span></div>)}</div>
-          </section>
+        <aside className="space-y-5 lg:sticky lg:top-5 lg:max-h-[calc(100vh-2.5rem)] lg:self-start lg:overflow-y-auto">
+          {answerHeadings.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-950">{isGujarati ? 'આ જવાબમાં' : 'In this answer'}</h2>
+              <nav className="mt-3 space-y-2 text-sm text-slate-700" aria-label={isGujarati ? 'આ જવાબમાં' : 'In this answer'}>
+                {answerHeadings.map(({ paragraph, index }, headingIndex) => (
+                  <a key={index} href={`#answer-section-${index}`} className="flex gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-blue-50 hover:text-blue-700">
+                    <span className="shrink-0 font-bold text-blue-600">{headingIndex + 1}.</span>
+                    <span className="leading-snug">{paragraph}</span>
+                  </a>
+                ))}
+              </nav>
+            </section>
+          )}
           <section className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-indigo-950">{isGujarati ? 'સંબંધિત પરીક્ષા પ્રશ્નો' : 'Related exam questions'}</h2><span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-indigo-800">{related.length}</span></div>
             <p className="mt-2 text-xs leading-5 text-indigo-900">{isGujarati ? 'સંબંધિત પ્રશ્નો સમાન જવાબ ધરાવે તે જરૂરી નથી.' : 'Related questions do not automatically share the same answer.'}</p>
